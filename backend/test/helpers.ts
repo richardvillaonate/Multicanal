@@ -19,6 +19,7 @@ export interface Api {
   get: (url: string) => Req;
   post: (url: string) => Req;
   patch: (url: string) => Req;
+  put: (url: string) => Req;
   delete: (url: string) => Req;
 }
 
@@ -29,6 +30,7 @@ export function apiWith(server: any, token: string): Api {
     get: (url) => request(server).get(url).set('Authorization', auth),
     post: (url) => request(server).post(url).set('Authorization', auth),
     patch: (url) => request(server).patch(url).set('Authorization', auth),
+    put: (url) => request(server).put(url).set('Authorization', auth),
     delete: (url) => request(server).delete(url).set('Authorization', auth),
   };
 }

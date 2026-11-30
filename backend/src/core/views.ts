@@ -35,7 +35,11 @@ export const AGENT_VIEW_SQL = `
          a.created_at AS "createdAt",
          (SELECT count(*)::int FROM call_attempts t WHERE t.agent_id = a.id)                          AS "callsReceived",
          (SELECT count(*)::int FROM call_attempts t WHERE t.agent_id = a.id AND t.status = 'ACCEPTED') AS "callsAccepted",
-         (SELECT c.id FROM calls c WHERE c.winner_agent_id = a.id AND c.status = 'ASSIGNED' LIMIT 1)   AS "currentCallId"
+         (SELECT c.id FROM calls c WHERE c.winner_agent_id = a.id AND c.status = 'ASSIGNED' LIMIT 1)   AS "currentCallId",
+         a.sim_latency_ms                                                                              AS "simLatencyMs",
+         (SELECT (avg(extract(epoch FROM t.acked_at - c.ringing_at)) * 1000)::float8
+            FROM call_attempts t JOIN calls c ON c.id = t.call_id
+           WHERE t.agent_id = a.id AND t.acked_at IS NOT NULL AND c.ringing_at IS NOT NULL)            AS "avgAckMs"
     FROM agents a`;
 
 export interface CallView {
@@ -78,4 +82,8 @@ export interface AgentView {
   callsReceived: number;
   callsAccepted: number;
   currentCallId: string | null;
+  /** Latencia simulada con la que se le entrega el timbre (0 = ninguna). */
+  simLatencyMs: number;
+  /** Promedio de lo que tarda su consola en confirmar que le llegó el timbre (T2'). */
+  avgAckMs: number | null;
 }

@@ -48,6 +48,8 @@ ALTER TABLE agents ADD COLUMN IF NOT EXISTS password_hash text;
 ALTER TABLE agents ADD COLUMN IF NOT EXISTS phone text;
 ALTER TABLE agents ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true;
 CREATE UNIQUE INDEX IF NOT EXISTS agents_username_key ON agents (username);
+-- latencia simulada (ms) con la que se le entrega el timbre a este agente: sirve para demostrar el escenario de latencia
+ALTER TABLE agents ADD COLUMN IF NOT EXISTS sim_latency_ms integer NOT NULL DEFAULT 0;
 
 -- personas que llaman desde el navegador (rol «llamante»)
 CREATE TABLE IF NOT EXISTS callers (

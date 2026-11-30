@@ -36,6 +36,8 @@ export const config = {
   // SOCKET_PING_INTERVAL_MS y, si no responde en SOCKET_PING_TIMEOUT_MS, la da por caída. Socket.IO trae 25 s + 20 s.
   socketPingIntervalMs: num(process.env.SOCKET_PING_INTERVAL_MS, 5000),
   socketPingTimeoutMs: num(process.env.SOCKET_PING_TIMEOUT_MS, 5000),
+  // Herramientas de simulación del panel (carrera, ráfaga, latencia por agente). Por defecto, apagadas en producción.
+  simulatorEnabled: process.env.SIMULATOR_ENABLED ? process.env.SIMULATOR_ENABLED === 'true' : appEnv !== 'production',
   dbPoolSize: num(process.env.DB_POOL_SIZE, 20),
   // Proveedor telefónico inicial: solo se usa la primera vez que arranca el sistema con la base vacía.
   // Después los proveedores se gestionan desde el administrador.

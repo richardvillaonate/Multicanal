@@ -71,13 +71,14 @@ export class DistributionService implements OnModuleInit, OnModuleDestroy {
     const callId = call.id;
 
     const eligible = await this.db.query(
-      `SELECT id, phone FROM agents
+      `SELECT id, phone, sim_latency_ms AS "latencyMs" FROM agents
         WHERE status = 'AVAILABLE' AND $1 = ANY(campaigns) AND $2 = ANY(products)
           AND id <> ALL($3::uuid[])`,
       [call.campaignId, call.product, exclude],
     );
     const agentIds: string[] = eligible.rows.map((r) => r.id);
     const phones = new Map<string, string | null>(eligible.rows.map((r) => [r.id, r.phone]));
+    const latencies = new Map<string, number>(eligible.rows.map((r) => [r.id, Number(r.latencyMs) || 0]));
 
     if (!agentIds.length) {
       await this.queueOrEnd(callId);
@@ -124,7 +125,7 @@ export class DistributionService implements OnModuleInit, OnModuleDestroy {
     };
     await Promise.all(
       agentIds.map(async (agentId) => {
-        this.realtime.toAgent(agentId, 'call:ringing', payload);
+        this.ring(callId, agentId, payload, latencies.get(agentId) ?? 0);
         await this.runProvider(callId, 'ring', () =>
           this.telephony.ring({
             callId,
@@ -150,6 +151,26 @@ export class DistributionService implements OnModuleInit, OnModuleDestroy {
     );
     await this.notifier.callChanged(callId);
     return agentIds;
+  }
+
+  /**
+   * Entrega el timbre al agente. Con latencia simulada (solo para demostrar el escenario de latencia) lo emite más tarde,
+   * y solo si ese agente sigue sonando: si otro ya ganó, no se le entrega un timbre viejo.
+   */
+  private ring(callId: string, agentId: string, payload: unknown, latencyMs: number) {
+    if (latencyMs <= 0) return this.realtime.toAgent(agentId, 'call:ringing', payload);
+    setTimeout(async () => {
+      try {
+        const { rowCount } = await this.db.query(
+          `SELECT 1 FROM call_attempts a JOIN calls c ON c.id = a.call_id
+            WHERE a.call_id = $1 AND a.agent_id = $2 AND a.status = 'RINGING' AND c.status = 'RINGING'`,
+          [callId, agentId],
+        );
+        if (rowCount) this.realtime.toAgent(agentId, 'call:ringing', payload);
+      } catch {
+        // el timbre simulado se pierde: no afecta a la decisión de negocio
+      }
+    }, latencyMs).unref();
   }
 
   /** Sin agentes: la llamada espera en cola, o termina enseguida si la cola está desactivada. */

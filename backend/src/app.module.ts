@@ -11,6 +11,7 @@ import { IntegrationsModule } from './integrations/integrations.module';
 import { HealthController } from './health.controller';
 import { RealtimeModule } from './realtime/realtime.module';
 import { RedisModule } from './redis/redis.module';
+import { SimulatorModule } from './simulator/simulator.module';
 import { ProvidersModule } from './providers/providers.module';
 
 @Module({
@@ -27,6 +28,7 @@ import { ProvidersModule } from './providers/providers.module';
     IntegrationsModule,
     AiModule,
     CallersModule,
+    SimulatorModule,
   ],
   controllers: [HealthController],
 })
