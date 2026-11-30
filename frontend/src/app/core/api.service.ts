@@ -31,6 +31,8 @@ import {
   Session,
   Stats,
   BurstResult,
+  Callback,
+  CallbackOutcome,
   RaceResult,
 } from './models';
 
@@ -284,5 +286,23 @@ export class ApiService {
 
   setLatency(agentId: string, ms: number) {
     return this.http.put<Agent>(`${BASE}/simulator/agents/${agentId}/latency`, { ms });
+  }
+
+  // ---- devoluciones de llamada
+
+  callbacks() {
+    return this.http.get<Callback[]>(`${BASE}/callbacks`);
+  }
+
+  claimCallback(id: string) {
+    return this.http.post<Callback>(`${BASE}/callbacks/${id}/claim`, {});
+  }
+
+  releaseCallback(id: string) {
+    return this.http.post<Callback>(`${BASE}/callbacks/${id}/release`, {});
+  }
+
+  completeCallback(id: string, outcome: CallbackOutcome) {
+    return this.http.post<Callback>(`${BASE}/callbacks/${id}/complete`, { outcome });
   }
 }

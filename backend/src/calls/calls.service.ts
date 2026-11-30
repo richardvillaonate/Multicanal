@@ -5,6 +5,7 @@ import { CALL_VIEW_SQL, CallView } from '../core/views';
 import { Db } from '../db/db.service';
 import { RedisService } from '../redis/redis.service';
 import { InboundCallDto } from './calls.dto';
+import { CallbacksService } from './callbacks.service';
 import { DistributionService } from './distribution.service';
 
 const DEDUPE_TTL_SECONDS = 3600;
@@ -17,6 +18,7 @@ export class CallsService {
     private readonly events: EventsService,
     private readonly notifier: Notifier,
     private readonly distribution: DistributionService,
+    private readonly callbacks: CallbacksService,
   ) {}
 
   /**
@@ -59,6 +61,13 @@ export class CallsService {
       campaignId: dto.campaignId,
       product: dto.product,
     });
+    // Si este prospecto estaba esperando una devolución, ya no hace falta devolverle la llamada: llamó él
+    const returned = await this.callbacks.markReturned(dto.from, dto.campaignId, id);
+    if (returned.length) {
+      await this.events.record(this.db, id, 'CALLBACK_RETURNED', returned.find((r) => r.agentId)?.agentId ?? null, {
+        callbacks: returned.map((r) => r.id),
+      });
+    }
     // «Llamar a Leia»: la llamada no se distribuye entre los agentes, pasa directo a la agente IA
     if (opts.skipDispatch) return { call: (await this.notifier.getCall(id))!, duplicate: false };
     await this.distribution.dispatch({

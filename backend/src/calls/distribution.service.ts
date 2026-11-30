@@ -5,6 +5,8 @@ import { Notifier } from '../core/notifier.service';
 import { CallView } from '../core/views';
 import { Db } from '../db/db.service';
 import { RealtimeService } from '../realtime/realtime.service';
+import { CallbacksService } from './callbacks.service';
+import { createCallback } from './callbacks.sql';
 import { TelephonyProvider } from '../telephony/telephony.port';
 
 export type FailureCode =
@@ -46,6 +48,7 @@ export class DistributionService implements OnModuleInit, OnModuleDestroy {
     private readonly notifier: Notifier,
     private readonly realtime: RealtimeService,
     private readonly telephony: TelephonyProvider,
+    private readonly callbacks: CallbacksService,
   ) {}
 
   onModuleInit() {
@@ -196,7 +199,10 @@ export class DistributionService implements OnModuleInit, OnModuleDestroy {
             WHERE id = $1 AND status = 'RECEIVED'`,
           [callId],
         );
-        if (u.rowCount) await this.events.record(tx, callId, 'CALL_NO_AGENTS');
+        if (u.rowCount) {
+          await this.events.record(tx, callId, 'CALL_NO_AGENTS');
+          await createCallback(tx, callId, 'NO_AGENTS', config.callbackTtlMs > 0);
+        }
       }
     });
     await this.notifier.callChanged(callId);
@@ -396,6 +402,7 @@ export class DistributionService implements OnModuleInit, OnModuleDestroy {
           await this.events.record(tx, callId, 'CALL_NO_ANSWER', null, {
             reason: status === 'REJECTED' ? 'ALL_REJECTED' : 'NO_AGENTS_LEFT',
           });
+          await createCallback(tx, callId, 'NO_ANSWER', config.callbackTtlMs > 0);
         }
       });
       return null;
@@ -422,6 +429,7 @@ export class DistributionService implements OnModuleInit, OnModuleDestroy {
         if (await this.expire(id)) expired++;
       }
       expired += await this.expireQueued();
+      await this.callbacks.expireOld();
       await this.dispatchQueued(); // red de seguridad: ofrece lo que siga en cola
       return expired;
     } catch (err) {
@@ -452,6 +460,7 @@ export class DistributionService implements OnModuleInit, OnModuleDestroy {
           reason: 'QUEUE_TIMEOUT',
           queueTimeoutMs: config.queueTimeoutMs,
         });
+        await createCallback(tx, id, 'NO_AGENTS', config.callbackTtlMs > 0);
         return true;
       });
       if (done) {
@@ -485,6 +494,7 @@ export class DistributionService implements OnModuleInit, OnModuleDestroy {
         ringTimeoutMs: config.ringTimeoutMs,
       });
       await this.events.recordMany(tx, callId, 'ATTEMPT_MISSED', missed);
+      await createCallback(tx, callId, 'NO_ANSWER', config.callbackTtlMs > 0);
       return true;
     });
     if (!done) return false;
@@ -621,6 +631,7 @@ export class DistributionService implements OnModuleInit, OnModuleDestroy {
           await this.events.recordMany(tx, callId, 'ATTEMPT_CANCELLED', cancelled, {
             reason: 'PROSPECT_HANGUP',
           });
+          await createCallback(tx, callId, 'ABANDONED', config.callbackTtlMs > 0);
         } else if (status === 'WITH_AI') {
           // la conversación con el agente IA terminó (la cortó la persona o la terminó el administrador)
           await tx.query(

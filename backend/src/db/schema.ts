@@ -97,6 +97,27 @@ END $$;
 CREATE INDEX IF NOT EXISTS calls_status_deadline_idx ON calls (status, ring_deadline);
 CREATE INDEX IF NOT EXISTS calls_received_idx ON calls (received_at DESC);
 
+-- Devoluciones de llamada: un prospecto que llamó y no pudimos atender (sin agentes, sin respuesta o colgó esperando) no
+-- se pierde: queda una tarea que un agente elegible toma, resuelve o suelta. Si el prospecto vuelve a llamar antes, se cierra sola.
+CREATE TABLE IF NOT EXISTS callbacks (
+  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  call_id          uuid NOT NULL UNIQUE REFERENCES calls(id),
+  from_number      text NOT NULL,
+  campaign_id      text NOT NULL REFERENCES campaigns(id),
+  product          text NOT NULL,
+  reason           text NOT NULL CHECK (reason IN ('NO_AGENTS', 'NO_ANSWER', 'ABANDONED')),
+  status           text NOT NULL DEFAULT 'PENDING'
+                   CHECK (status IN ('PENDING', 'CLAIMED', 'DONE', 'RETURNED', 'CANCELLED', 'EXPIRED')),
+  outcome          text CHECK (outcome IN ('CONTACTED_INTERESTED', 'CONTACTED_NOT_INTERESTED', 'NO_ANSWER', 'WRONG_NUMBER', 'DO_NOT_CONTACT')),
+  agent_id         uuid REFERENCES agents(id) ON DELETE SET NULL,
+  returned_call_id uuid REFERENCES calls(id),
+  created_at       timestamptz NOT NULL DEFAULT clock_timestamp(),
+  claimed_at       timestamptz,
+  done_at          timestamptz
+);
+CREATE INDEX IF NOT EXISTS callbacks_open_idx ON callbacks (status, created_at) WHERE status IN ('PENDING', 'CLAIMED');
+CREATE INDEX IF NOT EXISTS callbacks_number_idx ON callbacks (from_number) WHERE status IN ('PENDING', 'CLAIMED');
+
 CREATE TABLE IF NOT EXISTS call_attempts (
   id           bigserial PRIMARY KEY,
   call_id      uuid NOT NULL REFERENCES calls(id),

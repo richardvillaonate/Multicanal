@@ -1,4 +1,4 @@
-import { AgentStatus, CallStatus } from './models';
+import { AgentStatus, CallStatus, CallbackOutcome, CallbackReason, CallbackStatus } from './models';
 
 export const CALL_STATUS_LABEL: Record<CallStatus, string> = {
   RECEIVED: 'Recibida',
@@ -39,6 +39,7 @@ export const EVENT_LABEL: Record<string, string> = {
   CALL_TO_AI: 'Enviada al agente IA',
   CALL_TRANSFERRED: 'Transferida de la IA a los agentes',
   CALL_COMPLETED: 'Llamada terminada',
+  CALLBACK_RETURNED: 'El prospecto volvió a llamar: se cerró su devolución',
   PROVIDER_ERROR: 'Falló el proveedor telefónico',
 };
 
@@ -62,3 +63,34 @@ export const ATTEMPT_LABEL: Record<string, string> = {
   CANCELLED: 'Cancelada',
   MISSED: 'Sin respuesta',
 };
+
+export const CALLBACK_STATUS_LABEL: Record<CallbackStatus, string> = {
+  PENDING: 'Por devolver',
+  CLAIMED: 'Tomada',
+  DONE: 'Resuelta',
+  RETURNED: 'Volvió a llamar',
+  CANCELLED: 'Cancelada',
+  EXPIRED: 'Vencida',
+};
+
+export const CALLBACK_REASON_LABEL: Record<CallbackReason, string> = {
+  NO_AGENTS: 'No había agentes',
+  NO_ANSWER: 'Nadie contestó',
+  ABANDONED: 'Colgó esperando',
+};
+
+export const CALLBACK_OUTCOME_LABEL: Record<CallbackOutcome, string> = {
+  CONTACTED_INTERESTED: 'Hablé: interesado',
+  CONTACTED_NOT_INTERESTED: 'Hablé: no interesado',
+  NO_ANSWER: 'No contestó',
+  WRONG_NUMBER: 'Número equivocado',
+  DO_NOT_CONTACT: 'Pidió que no lo contacten',
+};
+
+export const CALLBACK_OUTCOMES: CallbackOutcome[] = [
+  'CONTACTED_INTERESTED',
+  'CONTACTED_NOT_INTERESTED',
+  'NO_ANSWER',
+  'WRONG_NUMBER',
+  'DO_NOT_CONTACT',
+];

@@ -139,11 +139,11 @@ tbody tr:last-child td { border-bottom: none; }
   color: var(--muted);
 }
 .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.badge.RINGING, .badge.RECEIVED, .badge.QUEUED { background: var(--warn-soft); color: var(--warn); }
-.badge.ASSIGNED, .badge.AVAILABLE { background: var(--ok-soft); color: var(--ok); }
+.badge.RINGING, .badge.RECEIVED, .badge.QUEUED, .badge.PENDING { background: var(--warn-soft); color: var(--warn); }
+.badge.ASSIGNED, .badge.AVAILABLE, .badge.DONE { background: var(--ok-soft); color: var(--ok); }
 .badge.WITH_AI { background: #ece8ff; color: #5b3fd0; }
-.badge.COMPLETED { background: var(--accent-soft); color: var(--accent-strong); }
-.badge.NO_ANSWER, .badge.NO_AGENTS, .badge.ABANDONED { background: var(--bad-soft); color: var(--bad); }
+.badge.COMPLETED, .badge.CLAIMED, .badge.RETURNED { background: var(--accent-soft); color: var(--accent-strong); }
+.badge.NO_ANSWER, .badge.NO_AGENTS, .badge.ABANDONED, .badge.EXPIRED { background: var(--bad-soft); color: var(--bad); }
 .badge.BUSY { background: var(--warn-soft); color: var(--warn); }
 .badge.DISCONNECTED { background: var(--gray-soft); color: var(--muted); }
 .badge.RINGING::before, .badge.QUEUED::before { animation: blink 1.1s ease-in-out infinite; }

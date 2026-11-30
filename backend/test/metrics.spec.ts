@@ -136,7 +136,7 @@ describe('Métricas adicionales y /api/metrics', () => {
         agentsDisconnected: 0, avgAssignmentMs: null, p95AssignmentMs: null, p99AssignmentMs: null, avgNotifyMs: null,
         avgAckMs: null, p95AckMs: null, ackRate: null, avgQueueMs: null, aiHandled: 0, noAgents: 0, abandoned: 0,
         claimsLost: 0, answerRate: null, duplicateWebhooks: 0, completedWithAgent: 0, avgDurationMs: null, billable: 0,
-        billableRate: null,
+        billableRate: null, callbacksPending: 0, callbacksClaimed: 0, callbacksDone: 0, callbacksReturned: 0, callbacksContacted: 0,
       };
       const text = toPrometheus(empty, {}, {});
       expect(text).not.toContain('NaN');

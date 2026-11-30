@@ -42,6 +42,8 @@ export const config = {
   billableMinSeconds: num(process.env.BILLABLE_MIN_SECONDS, 20),
   // Llave para que Prometheus lea /api/metrics sin sesión (Authorization: Bearer <llave>). Vacía = solo con sesión de administrador
   metricsToken: process.env.METRICS_TOKEN ?? '',
+  // Devoluciones de llamada: cuánto tiempo sigue vigente una tarea sin tomar (ms) antes de darse por vencida. 0 = apagadas
+  callbackTtlMs: num(process.env.CALLBACK_TTL_MS, 4 * 60 * 60 * 1000),
   dbPoolSize: num(process.env.DB_POOL_SIZE, 20),
   // Proveedor telefónico inicial: solo se usa la primera vez que arranca el sistema con la base vacía.
   // Después los proveedores se gestionan desde el administrador.

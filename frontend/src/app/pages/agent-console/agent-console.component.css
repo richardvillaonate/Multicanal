@@ -140,3 +140,16 @@ button.big { padding: 13px 16px; font-size: 15px; display: inline-flex; align-it
 .cut { background: transparent; border-color: rgba(255, 255, 255, 0.2); color: #c8d6ea; padding: 6px 10px; font-size: 12px; }
 .cut:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.35); color: #fff; }
 .cut.on { border-style: dashed; color: #ffd27a; }
+
+/* ---------- devoluciones de llamada ---------- */
+.callbacks { display: flex; flex-direction: column; gap: 10px; }
+.callbacks h2 { margin: 0; font-size: 17px; }
+.callbacks h2 .muted { font-size: 13px; font-weight: 500; }
+.callbacks > p { margin: 0 0 4px; font-size: 13px; }
+.cb { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; }
+.cb.mine { border-color: var(--accent); }
+.cb-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cb-info .from { font-family: var(--font-display); font-size: 16px; }
+.cb-info .muted { font-size: 12px; }
+.cb-actions { display: flex; gap: 8px; align-items: center; }
+.cb-actions select { padding: 6px 8px; font-size: 13px; }

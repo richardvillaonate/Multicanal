@@ -149,3 +149,5 @@ button.ai:hover:not(:disabled) { filter: brightness(1.08); }
 .a-sim { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
 .a-sim label { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 .a-sim select { padding: 3px 6px; font-size: 12px; }
+
+.callbacks .hint { margin: 0 0 10px; font-size: 12.5px; }

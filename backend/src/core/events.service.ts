@@ -21,6 +21,7 @@ export type CallEventType =
   | 'CALL_TO_AI'
   | 'CALL_TRANSFERRED'
   | 'CALL_COMPLETED'
+  | 'CALLBACK_RETURNED'
   | 'PROVIDER_ERROR';
 
 /** Cada evento lleva la hora del reloj de Postgres, así todas las marcas comparten reloj. */

@@ -24,6 +24,13 @@ export function toPrometheus(s: Stats, calls: Record<string, number>, agents: Re
 
   metric('calls', 'gauge', 'Llamadas por estado.', CALL_STATUSES.map((st) => [`{status="${st}"}`, calls[st] ?? 0]));
   metric('agents', 'gauge', 'Agentes por estado.', AGENT_STATUSES.map((st) => [`{status="${st}"}`, agents[st] ?? 0]));
+  metric('callbacks', 'gauge', 'Devoluciones de llamada por estado.', [
+    ['{status="PENDING"}', s.callbacksPending],
+    ['{status="CLAIMED"}', s.callbacksClaimed],
+    ['{status="DONE"}', s.callbacksDone],
+    ['{status="RETURNED"}', s.callbacksReturned],
+  ]);
+  metric('callbacks_contacted_total', 'counter', 'Devoluciones resueltas en las que se logró hablar con el prospecto.', [['', s.callbacksContacted]]);
   metric('calls_received_total', 'counter', 'Llamadas entrantes desde que se creó la base.', [['', s.incoming]]);
   metric('assignment_seconds', 'gauge', 'Tiempo desde que entra la llamada hasta que se asigna.', [
     ['{quantile="avg"}', sec(s.avgAssignmentMs)],

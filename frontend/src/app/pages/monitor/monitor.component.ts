@@ -5,12 +5,15 @@ import { ApiService } from '../../core/api.service';
 import {
   AGENT_STATUS_LABEL,
   ATTEMPT_LABEL,
+  CALLBACK_OUTCOME_LABEL,
+  CALLBACK_REASON_LABEL,
+  CALLBACK_STATUS_LABEL,
   CALL_STATUS_LABEL,
   EVENT_LABEL,
   formatMs,
   formatTime,
 } from '../../core/labels';
-import { Agent, AiStatus, Call, CallDetail, Catalog, Stats } from '../../core/models';
+import { Agent, AiStatus, Call, CallDetail, Callback, Catalog, Stats } from '../../core/models';
 import { AiCallComponent } from '../ai-call/ai-call.component';
 import { SocketService } from '../../core/socket.service';
 
@@ -32,6 +35,9 @@ export class MonitorComponent implements OnInit, OnDestroy {
   readonly agentLabel = AGENT_STATUS_LABEL;
   readonly eventLabel = EVENT_LABEL;
   readonly attemptLabel = ATTEMPT_LABEL;
+  readonly cbStatus = CALLBACK_STATUS_LABEL;
+  readonly cbReason = CALLBACK_REASON_LABEL;
+  readonly cbOutcome = CALLBACK_OUTCOME_LABEL;
   readonly ms = formatMs;
   readonly time = formatTime;
 
@@ -40,6 +46,7 @@ export class MonitorComponent implements OnInit, OnDestroy {
   readonly stats = signal<Stats | null>(null);
   readonly calls = signal<Call[]>([]);
   readonly agents = signal<Agent[]>([]);
+  readonly callbacks = signal<Callback[]>([]);
   readonly catalog = signal<Catalog>({ campaigns: [], products: [] });
 
   readonly campaign = signal('');
@@ -120,6 +127,7 @@ export class MonitorComponent implements OnInit, OnDestroy {
       if (c.id === this.selectedId) this.loadDetail(c.id);
     });
     this.socket.on('agent:updated', (a: Agent) => this.upsertAgent(a));
+    this.socket.on('callback:updated', (cb: Callback) => this.upsertCallback(cb));
     this.socket.on('agent:removed', (p: { id: string }) => this.agents.update((list) => list.filter((a) => a.id !== p.id)));
   }
 
@@ -152,6 +160,19 @@ export class MonitorComponent implements OnInit, OnDestroy {
     this.api.stats().subscribe((s) => this.stats.set(s));
     this.api.calls().subscribe((c) => this.calls.set(c));
     this.api.agents().subscribe((a) => this.agents.set(a));
+    this.api.callbacks().subscribe((c) => this.callbacks.set(c));
+  }
+
+  private upsertCallback(cb: Callback) {
+    this.callbacks.update((list) => {
+      const i = list.findIndex((c) => c.id === cb.id);
+      if (i >= 0) {
+        const copy = [...list];
+        copy[i] = cb;
+        return copy;
+      }
+      return [cb, ...list].slice(0, 250);
+    });
   }
 
   private upsertCall(call: Call) {

@@ -104,7 +104,7 @@ export async function createTestApp(
  */
 export async function resetData(t: TestApp) {
   const sql =
-    'TRUNCATE callers, ai_messages, ai_chunks, ai_documents, ai_settings, call_events, call_attempts, calls, agents, campaigns, products, phone_numbers, app_meta, telephony_providers, provider_changes RESTART IDENTITY CASCADE';
+    'TRUNCATE callbacks, callers, ai_messages, ai_chunks, ai_documents, ai_settings, call_events, call_attempts, calls, agents, campaigns, products, phone_numbers, app_meta, telephony_providers, provider_changes RESTART IDENTITY CASCADE';
   for (let attempt = 1; ; attempt++) {
     try {
       await t.db.query(sql);

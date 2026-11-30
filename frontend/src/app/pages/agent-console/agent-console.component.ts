@@ -4,8 +4,8 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { IconComponent } from '../../core/icon.component';
 import { RingtoneService } from '../../core/ringtone.service';
-import { AGENT_STATUSES, AGENT_STATUS_LABEL } from '../../core/labels';
-import { AckResponse, Agent, AgentStatus, AiMessage, Call, RingingCall } from '../../core/models';
+import { AGENT_STATUSES, AGENT_STATUS_LABEL, CALLBACK_OUTCOMES, CALLBACK_OUTCOME_LABEL, CALLBACK_REASON_LABEL } from '../../core/labels';
+import { AckResponse, Agent, AgentStatus, AiMessage, Call, Callback, CallbackOutcome, RingingCall } from '../../core/models';
 import { RtcSession } from '../../core/rtc-session';
 import { SocketService } from '../../core/socket.service';
 
@@ -39,6 +39,14 @@ export class AgentConsoleComponent implements OnInit, OnDestroy {
 
   readonly statuses = AGENT_STATUSES;
   readonly label = AGENT_STATUS_LABEL;
+  readonly outcomes = CALLBACK_OUTCOMES;
+  readonly outcomeLabel = CALLBACK_OUTCOME_LABEL;
+  readonly reasonLabel = CALLBACK_REASON_LABEL;
+
+  /** Devoluciones que puede tomar y las que ya tiene. */
+  readonly callbacks = signal<Callback[]>([]);
+  readonly myCallbacks = computed(() => this.callbacks().filter((c) => c.status === 'CLAIMED' && c.agentId === this.agent()?.id));
+  readonly openCallbacks = computed(() => this.callbacks().filter((c) => c.status === 'PENDING'));
 
   readonly agent = signal<Agent | null>(null);
   readonly connected = signal(false);
@@ -94,6 +102,8 @@ export class AgentConsoleComponent implements OnInit, OnDestroy {
       // se consulta la sesión y, si ya no sirve, el interceptor lleva a la pantalla de ingreso con el motivo.
       if (reason === 'io server disconnect') this.api.agent(id).subscribe({ next: () => this.socket?.connect(), error: () => undefined });
     });
+
+    this.socket.on('callback:updated', (cb: Callback) => this.upsertCallback(cb));
 
     this.socket.on('call:ringing', (c: RingingCall) => {
       this.ringing.update((list) => (list.some((x) => x.callId === c.callId) ? list : [...list, c]));
@@ -160,6 +170,38 @@ export class AgentConsoleComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Una devolución cambió: queda en la lista solo si el agente puede tomarla o ya es suya. */
+  private upsertCallback(cb: Callback) {
+    const id = this.agent()?.id;
+    const relevant = cb.status === 'PENDING' || (cb.status === 'CLAIMED' && cb.agentId === id);
+    this.callbacks.update((list) => {
+      const rest = list.filter((c) => c.id !== cb.id);
+      return relevant ? [...rest, cb].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) : rest;
+    });
+  }
+
+  claimCallback(cb: Callback) {
+    this.api.claimCallback(cb.id).subscribe({
+      error: (err) => this.notify(err.error?.outcome === 'ALREADY_TAKEN' ? 'Otro agente tomó esa devolución primero.' : (err.error?.message ?? 'No se pudo tomar la devolución'), 'warn'),
+    });
+  }
+
+  releaseCallback(cb: Callback) {
+    this.api.releaseCallback(cb.id).subscribe({ error: (err) => this.notify(err.error?.message ?? 'No se pudo soltar la devolución', 'warn') });
+  }
+
+  completeCallback(cb: Callback, event: Event) {
+    const select = event.target as HTMLSelectElement;
+    const outcome = select.value as CallbackOutcome;
+    if (!outcome) return;
+    this.api.completeCallback(cb.id, outcome).subscribe({
+      error: (err) => {
+        select.value = '';
+        this.notify(err.error?.message ?? 'No se pudo guardar el resultado', 'warn');
+      },
+    });
+  }
+
   /** Simula perder la conexión (por ejemplo, justo antes o justo después de aceptar) y volver. */
   toggleCut() {
     if (this.cut()) {
@@ -179,6 +221,7 @@ export class AgentConsoleComponent implements OnInit, OnDestroy {
 
   /** Al abrir o reconectar: lo que estaba sonando y la llamada en curso, si la hay. */
   private sync(id: string) {
+    this.api.callbacks().subscribe({ next: (list) => this.callbacks.set(list), error: () => undefined });
     this.api.ringing(id).subscribe((list) => this.ringing.set(list));
     this.api.agent(id).subscribe((a) => {
       this.agent.set(a);

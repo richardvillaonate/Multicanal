@@ -114,6 +114,34 @@ export interface Stats {
   avgDurationMs: number | null;
   billable: number;
   billableRate: number | null;
+  callbacksPending: number;
+  callbacksClaimed: number;
+  callbacksDone: number;
+  callbacksReturned: number;
+  callbacksContacted: number;
+}
+
+export type CallbackStatus = 'PENDING' | 'CLAIMED' | 'DONE' | 'RETURNED' | 'CANCELLED' | 'EXPIRED';
+export type CallbackReason = 'NO_AGENTS' | 'NO_ANSWER' | 'ABANDONED';
+export type CallbackOutcome = 'CONTACTED_INTERESTED' | 'CONTACTED_NOT_INTERESTED' | 'NO_ANSWER' | 'WRONG_NUMBER' | 'DO_NOT_CONTACT';
+
+/** Un prospecto que llamó y no se pudo atender: alguien debe devolverle la llamada. */
+export interface Callback {
+  id: string;
+  callId: string;
+  from: string;
+  campaignId: string;
+  campaignName: string;
+  product: string;
+  reason: CallbackReason;
+  status: CallbackStatus;
+  outcome: CallbackOutcome | null;
+  agentId: string | null;
+  agentName: string | null;
+  returnedCallId: string | null;
+  createdAt: string;
+  claimedAt: string | null;
+  doneAt: string | null;
 }
 
 /** Lo activo: se ofrece en los selectores (por ejemplo, el simulador de llamadas). */

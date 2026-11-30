@@ -42,6 +42,44 @@ export const AGENT_VIEW_SQL = `
            WHERE t.agent_id = a.id AND t.acked_at IS NOT NULL AND c.ringing_at IS NOT NULL)            AS "avgAckMs"
     FROM agents a`;
 
+export const CALLBACK_VIEW_SQL = `
+  SELECT b.id,
+         b.call_id                AS "callId",
+         b.from_number            AS "from",
+         b.campaign_id            AS "campaignId",
+         camp.name                AS "campaignName",
+         b.product,
+         b.reason,
+         b.status,
+         b.outcome,
+         b.agent_id               AS "agentId",
+         g.name                   AS "agentName",
+         b.returned_call_id       AS "returnedCallId",
+         b.created_at             AS "createdAt",
+         b.claimed_at             AS "claimedAt",
+         b.done_at                AS "doneAt"
+    FROM callbacks b
+    JOIN campaigns camp ON camp.id = b.campaign_id
+    LEFT JOIN agents g ON g.id = b.agent_id`;
+
+export interface CallbackView {
+  id: string;
+  callId: string;
+  from: string;
+  campaignId: string;
+  campaignName: string;
+  product: string;
+  reason: 'NO_AGENTS' | 'NO_ANSWER' | 'ABANDONED';
+  status: 'PENDING' | 'CLAIMED' | 'DONE' | 'RETURNED' | 'CANCELLED' | 'EXPIRED';
+  outcome: string | null;
+  agentId: string | null;
+  agentName: string | null;
+  returnedCallId: string | null;
+  createdAt: string;
+  claimedAt: string | null;
+  doneAt: string | null;
+}
+
 export interface CallView {
   id: string;
   providerCallId: string;

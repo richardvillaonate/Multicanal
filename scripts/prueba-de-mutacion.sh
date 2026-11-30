@@ -18,14 +18,15 @@ cd "$(dirname "$0")/.."
 
 DIST=backend/src/calls/distribution.service.ts
 SCHEMA=backend/src/db/schema.ts
-COMPOSE=(docker compose -f docker-compose.test.yml)
+# proyecto de Docker propio: no comparte contenedores ni imagen con otras ejecuciones de pruebas
+COMPOSE=(docker compose -p "mc-mut-$$" -f docker-compose.test.yml)
 
 if ! git diff --quiet -- "$DIST" "$SCHEMA" || ! git diff --cached --quiet -- "$DIST" "$SCHEMA"; then
   echo "✘ $DIST o $SCHEMA tienen cambios sin guardar en git. Guárdalos (commit) y vuelve a ejecutar."
   exit 2
 fi
 
-restore() { git checkout -q -- "$DIST" "$SCHEMA"; "${COMPOSE[@]}" down -v >/dev/null 2>&1; }
+restore() { git checkout -q -- "$DIST" "$SCHEMA"; "${COMPOSE[@]}" down -v --rmi local >/dev/null 2>&1; }
 trap restore EXIT INT TERM
 
 # --- textos exactos a quitar -----------------------------------------------------------------------------------------

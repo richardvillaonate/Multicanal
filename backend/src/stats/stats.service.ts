@@ -36,6 +36,12 @@ export interface Stats {
   /** De esas, las que duraron al menos BILLABLE_MIN_SECONDS, y su proporción. */
   billable: number;
   billableRate: number | null;
+  /** Devoluciones de llamada: por tomar, tomadas, resueltas, cerradas porque el prospecto volvió a llamar, y cuántas lograron hablar con él. */
+  callbacksPending: number;
+  callbacksClaimed: number;
+  callbacksDone: number;
+  callbacksReturned: number;
+  callbacksContacted: number;
 }
 
 @Injectable()
@@ -69,6 +75,11 @@ export class StatsService {
                   (ORDER BY extract(epoch FROM assigned_at - coalesce(transferred_at, received_at)) * 1000)
            FROM calls WHERE assigned_at IS NOT NULL)                                  AS p99_assignment_ms,
         (SELECT count(*) FROM call_events WHERE type = 'DUPLICATE_WEBHOOK')           AS duplicate_webhooks,
+        (SELECT count(*) FROM callbacks WHERE status = 'PENDING')                     AS cb_pending,
+        (SELECT count(*) FROM callbacks WHERE status = 'CLAIMED')                     AS cb_claimed,
+        (SELECT count(*) FROM callbacks WHERE status = 'DONE')                        AS cb_done,
+        (SELECT count(*) FROM callbacks WHERE status = 'RETURNED')                    AS cb_returned,
+        (SELECT count(*) FROM callbacks WHERE status = 'DONE' AND outcome LIKE 'CONTACTED%') AS cb_contacted,
         (SELECT count(*) FROM calls
           WHERE status = 'COMPLETED' AND winner_agent_id IS NOT NULL
             AND assigned_at IS NOT NULL AND ended_at IS NOT NULL)                     AS completed_with_agent,
@@ -126,6 +137,11 @@ export class StatsService {
       avgDurationMs: n(r.avg_duration_ms),
       billable: Number(r.billable),
       billableRate: Number(r.completed_with_agent) > 0 ? Number(r.billable) / Number(r.completed_with_agent) : null,
+      callbacksPending: Number(r.cb_pending),
+      callbacksClaimed: Number(r.cb_claimed),
+      callbacksDone: Number(r.cb_done),
+      callbacksReturned: Number(r.cb_returned),
+      callbacksContacted: Number(r.cb_contacted),
     };
   }
 

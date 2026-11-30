@@ -230,6 +230,45 @@
     </div>
   </section>
 
+<!-- Devoluciones de llamada -->
+<section class="card callbacks">
+  <div class="card-head">
+    <h2>Devoluciones de llamada</h2>
+    @if (stats(); as s) {
+      <div class="counts">
+        <span class="badge QUEUED">{{ s.callbacksPending }} por devolver</span>
+        <span class="badge ASSIGNED">{{ s.callbacksClaimed }} tomadas</span>
+        <span class="badge COMPLETED" title="Resueltas por un agente">{{ s.callbacksDone }} resueltas ({{ s.callbacksContacted }} con contacto)</span>
+        <span class="badge" title="El prospecto volvió a llamar antes de que alguien lo llamara">{{ s.callbacksReturned }} volvieron a llamar</span>
+      </div>
+    }
+  </div>
+  <p class="muted hint">Un prospecto que llamó y no se pudo atender no se pierde: queda aquí hasta que un agente de esa campaña le devuelva la llamada o él vuelva a llamar.</p>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr><th>Prospecto</th><th>Campaña</th><th>Producto</th><th>Motivo</th><th>Hora</th><th>Estado</th><th>Agente</th><th>Resultado</th></tr>
+      </thead>
+      <tbody>
+        @for (b of callbacks(); track b.id) {
+          <tr>
+            <td class="mono">{{ b.from }}</td>
+            <td>{{ b.campaignName }}</td>
+            <td><span class="chip">{{ b.product }}</span></td>
+            <td>{{ cbReason[b.reason] }}</td>
+            <td class="mono">{{ time(b.createdAt) }}</td>
+            <td><span class="badge" [class]="'badge ' + b.status">{{ cbStatus[b.status] }}</span></td>
+            <td>{{ b.agentName ?? '—' }}</td>
+            <td>{{ b.outcome ? cbOutcome[b.outcome] : '—' }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="8" class="empty"><p>No hay devoluciones.</p><p class="muted">Aparecen cuando una llamada termina sin atenderse (sin agentes, sin respuesta o si el prospecto cuelga esperando).</p></td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
 <!-- Agentes -->
 <section class="card agents">
   <div class="card-head">

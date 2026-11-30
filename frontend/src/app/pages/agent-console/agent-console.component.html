@@ -132,6 +132,37 @@
       }
     </section>
 
+    @if (myCallbacks().length || openCallbacks().length) {
+      <section class="callbacks">
+        <h2>Devoluciones de llamada <span class="muted">{{ myCallbacks().length + openCallbacks().length }}</span></h2>
+        <p class="muted">Prospectos que llamaron y no se pudieron atender. Toma uno, llámalo y guarda cómo te fue.</p>
+        @for (b of myCallbacks(); track b.id) {
+          <article class="cb mine">
+            <div class="cb-info">
+              <b class="from">{{ b.from }}</b>
+              <span class="muted">{{ b.campaignName }} · {{ b.product }} · {{ reasonLabel[b.reason] }}</span>
+            </div>
+            <div class="cb-actions">
+              <select (change)="completeCallback(b, $event)" aria-label="Resultado de la devolución">
+                <option value="">Resultado…</option>
+                @for (o of outcomes; track o) { <option [value]="o">{{ outcomeLabel[o] }}</option> }
+              </select>
+              <button class="small" (click)="releaseCallback(b)">Soltar</button>
+            </div>
+          </article>
+        }
+        @for (b of openCallbacks(); track b.id) {
+          <article class="cb">
+            <div class="cb-info">
+              <b class="from">{{ b.from }}</b>
+              <span class="muted">{{ b.campaignName }} · {{ b.product }} · {{ reasonLabel[b.reason] }}</span>
+            </div>
+            <div class="cb-actions"><button class="small ok" (click)="claimCallback(b)">Tomar</button></div>
+          </article>
+        }
+      </section>
+    }
+
     <section class="stats">
       <div><span>Recibidas</span><strong>{{ a.callsReceived }}</strong></div>
       <div><span>Aceptadas</span><strong>{{ a.callsAccepted }}</strong></div>
