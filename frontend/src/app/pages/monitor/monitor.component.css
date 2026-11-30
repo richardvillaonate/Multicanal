@@ -136,3 +136,16 @@ button.ai:hover:not(:disabled) { filter: brightness(1.08); }
 .transcript li { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 10px; background: #f0f4fa; }
 .transcript li.agent { background: #efeaff; }
 .transcript li b { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+
+/* ---------- escenarios de la prueba ---------- */
+.sim-title { margin: 18px 0 8px; font-size: 13px; color: var(--navy-800); }
+.sim-tools { display: flex; flex-direction: column; gap: 10px; }
+.tool-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.tool-row button { flex: 1 1 auto; }
+.field.inline { flex-direction: row; align-items: center; gap: 8px; }
+.field.inline select { width: auto; }
+.hint { margin: 0; font-size: 12px; }
+.msg.lines { list-style: none; padding: 10px 12px; margin: 12px 0 0; display: flex; flex-direction: column; gap: 4px; }
+.a-sim { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
+.a-sim label { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.a-sim select { padding: 3px 6px; font-size: 12px; }

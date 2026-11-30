@@ -16,6 +16,10 @@
         <app-icon [name]="ringtone.enabled() ? 'bell' : 'bell-off'" [size]="16" />
       </button>
       <span class="live" [class.on]="connected()">{{ connected() ? 'En línea' : 'Sin conexión…' }}</span>
+      <button class="cut" [class.on]="cut()" (click)="toggleCut()"
+              [title]="cut() ? 'Vuelve a conectar la consola' : 'Simula que se corta tu conexión: el servidor te da por desconectado tras unos segundos'">
+        {{ cut() ? 'Reconectar' : 'Simular corte' }}
+      </button>
       <select class="status" [class]="'status ' + a.status" [value]="a.status" (change)="setStatus($event)">
         @for (s of statuses; track s) {
           <option [value]="s" [selected]="s === a.status">{{ label[s] }}</option>

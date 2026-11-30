@@ -34,6 +34,30 @@ export interface Agent {
   callsReceived: number;
   callsAccepted: number;
   currentCallId: string | null;
+  /** Latencia simulada con la que se le entrega el timbre (0 = ninguna). */
+  simLatencyMs: number;
+  /** Promedio de lo que tarda su consola en confirmar que le llegó el timbre. */
+  avgAckMs: number | null;
+}
+
+/** Resultado de «Carrera»: varios agentes aceptan la misma llamada a la vez. */
+export interface RaceResult {
+  callId: string;
+  racers: number;
+  durationMs: number;
+  assigned: number;
+  winner: { agentId: string; agentName: string; ms: number } | null;
+  results: { agentId: string; agentName: string; outcome: string; ms: number }[];
+}
+
+/** Resultado de «Ráfaga»: entran muchas llamadas al mismo tiempo. */
+export interface BurstResult {
+  count: number;
+  errors: number;
+  durationMs: number;
+  callsPerSecond: number;
+  latencyMs: { p50: number; p95: number; p99: number; max: number };
+  byStatus: Record<string, number>;
 }
 
 export interface Call {

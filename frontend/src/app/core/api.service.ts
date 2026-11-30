@@ -30,6 +30,8 @@ import {
   Role,
   Session,
   Stats,
+  BurstResult,
+  RaceResult,
 } from './models';
 
 const BASE = '/api';
@@ -268,5 +270,19 @@ export class ApiService {
 
   hangup(callId: string, by: 'prospect' | 'agent') {
     return this.http.post<{ call: Call }>(`${BASE}/calls/${callId}/hangup`, { by });
+  }
+
+  // ---- simulador del panel
+
+  race(body: { campaignId: string; product: string; racers: number }) {
+    return this.http.post<RaceResult>(`${BASE}/simulator/race`, body);
+  }
+
+  burst(body: { campaignId: string; product: string; count: number }) {
+    return this.http.post<BurstResult>(`${BASE}/simulator/burst`, body);
+  }
+
+  setLatency(agentId: string, ms: number) {
+    return this.http.put<Agent>(`${BASE}/simulator/agents/${agentId}/latency`, { ms });
   }
 }

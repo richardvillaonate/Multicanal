@@ -42,6 +42,8 @@ export class AgentConsoleComponent implements OnInit, OnDestroy {
 
   readonly agent = signal<Agent | null>(null);
   readonly connected = signal(false);
+  /** Corte simulado: la consola se desconecta y se queda así hasta que el agente pulsa «Reconectar». */
+  readonly cut = signal(false);
   readonly notFound = signal(false);
   readonly ringing = signal<RingingCall[]>([]);
   readonly active = signal<Call | null>(null);
@@ -83,6 +85,7 @@ export class AgentConsoleComponent implements OnInit, OnDestroy {
     this.socket = this.sockets.connect('agent');
     this.socket.on('connect', () => {
       this.connected.set(true);
+      this.cut.set(false);
       this.sync(id);
     });
     this.socket.on('disconnect', (reason: string) => {
@@ -155,6 +158,16 @@ export class AgentConsoleComponent implements OnInit, OnDestroy {
       case 'failed': return 'No se pudo conectar el audio';
       default: return '';
     }
+  }
+
+  /** Simula perder la conexión (por ejemplo, justo antes o justo después de aceptar) y volver. */
+  toggleCut() {
+    if (this.cut()) {
+      this.socket?.connect();
+      return;
+    }
+    this.cut.set(true);
+    this.socket?.disconnect();
   }
 
   ngOnDestroy() {

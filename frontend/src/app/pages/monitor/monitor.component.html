@@ -121,6 +121,40 @@
     @if (message()) {
       <p class="msg">{{ message() }}</p>
     }
+
+    <h3 class="sim-title">Escenarios de la prueba</h3>
+    <div class="sim-tools">
+      <div class="tool-row">
+        <label class="field inline">Agentes
+          <select [value]="racers()" (change)="onRacers($event)">
+            @for (n of [2, 3, 5, 10]; track n) {
+              <option [value]="n" [selected]="n === racers()">{{ n }}</option>
+            }
+          </select>
+        </label>
+        <button (click)="race()" [disabled]="!campaign() || !product() || running() !== null"
+                title="Entra una llamada y los agentes que están sonando la aceptan en el mismo instante: solo uno gana">
+          {{ running() === 'race' ? 'Ejecutando…' : 'Carrera: aceptan a la vez' }}
+        </button>
+      </div>
+      <div class="tool-row">
+        <button (click)="burst(50)" [disabled]="!campaign() || !product() || running() !== null">
+          {{ running() === 'burst' ? 'Ejecutando…' : 'Ráfaga de 50 llamadas' }}
+        </button>
+        <button (click)="burst(500)" [disabled]="!campaign() || !product() || running() !== null"
+                title="500 llamadas entrando al mismo tiempo">
+          Ráfaga de 500
+        </button>
+      </div>
+      <p class="muted hint">La «pérdida de conexión» se simula desde la consola del agente (botón «Simular corte»). La latencia, en cada agente de abajo.</p>
+    </div>
+    @if (simLines().length) {
+      <ul class="msg lines">
+        @for (l of simLines(); track $index) {
+          <li>{{ l }}</li>
+        }
+      </ul>
+    }
   </section>
 </div>
 
@@ -210,6 +244,16 @@
         </div>
         <div class="a-nums mono" title="Llamadas recibidas · aceptadas">
           <span><b>{{ a.callsReceived }}</b> recibidas</span><span><b>{{ a.callsAccepted }}</b> aceptadas</span>
+        </div>
+        <div class="a-sim" title="Lo que tarda su consola en confirmar que le llegó el timbre (promedio) y la latencia simulada con la que se le entrega">
+          <span class="muted">Aviso: <b class="mono">{{ ms(a.avgAckMs) }}</b></span>
+          <label>Latencia
+            <select [value]="a.simLatencyMs" (change)="onLatency(a, $event)" [attr.aria-label]="'Latencia simulada de ' + a.name">
+              @for (v of [0, 200, 800, 2000]; track v) {
+                <option [value]="v" [selected]="v === a.simLatencyMs">{{ v === 0 ? 'ninguna' : v + ' ms' }}</option>
+              }
+            </select>
+          </label>
         </div>
       </li>
     } @empty {

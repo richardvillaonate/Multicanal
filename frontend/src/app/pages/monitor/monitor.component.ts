@@ -45,6 +45,10 @@ export class MonitorComponent implements OnInit, OnDestroy {
   readonly campaign = signal('');
   readonly product = signal('');
   readonly message = signal('');
+  // ---- escenarios: carrera y ráfaga
+  readonly racers = signal(3);
+  readonly running = signal<'race' | 'burst' | null>(null);
+  readonly simLines = signal<string[]>([]);
   private lastProviderCallId = '';
 
   // ---- agente IA (Leia)
@@ -196,6 +200,61 @@ export class MonitorComponent implements OnInit, OnDestroy {
           ),
         error: (err) => this.message.set(err.error?.message ?? 'No se pudo simular la llamada'),
       });
+  }
+
+  onRacers(e: Event) {
+    this.racers.set(Number((e.target as HTMLSelectElement).value));
+  }
+
+  /** Entra una llamada y varios agentes la aceptan en el mismo instante: debe ganar uno solo. */
+  race() {
+    this.running.set('race');
+    this.simLines.set([]);
+    this.api.race({ campaignId: this.campaign(), product: this.product(), racers: this.racers() }).subscribe({
+      next: (r) => {
+        this.running.set(null);
+        const lost = r.results.filter((x) => x.outcome !== 'ASSIGNED');
+        this.simLines.set([
+          `${r.racers} agentes aceptaron a la vez (${formatMs(r.durationMs)}): ${r.assigned === 1 ? 'ganó uno solo' : 'ERROR, ganaron ' + r.assigned}.`,
+          `Ganó ${r.winner?.agentName ?? '—'} en ${formatMs(r.winner?.ms)}.`,
+          ...lost.map((x) => `${x.agentName}: ${x.outcome === 'ALREADY_TAKEN' ? 'ya fue tomada' : x.outcome} (${formatMs(x.ms)})`),
+          'La llamada quedó asignada: termínala desde la tabla.',
+        ]);
+      },
+      error: (err) => {
+        this.running.set(null);
+        this.simLines.set([err.error?.message ?? 'No se pudo ejecutar la carrera']);
+      },
+    });
+  }
+
+  /** Entran `count` llamadas al mismo tiempo, como una ráfaga de webhooks del proveedor. */
+  burst(count: number) {
+    this.running.set('burst');
+    this.simLines.set([]);
+    this.api.burst({ campaignId: this.campaign(), product: this.product(), count }).subscribe({
+      next: (r) => {
+        this.running.set(null);
+        const states = Object.entries(r.byStatus).map(([s, n]) => `${n} ${this.callLabel[s as keyof typeof this.callLabel] ?? s}`).join(' · ');
+        this.simLines.set([
+          `${r.count} llamadas en ${formatMs(r.durationMs)} (${r.callsPerSecond} por segundo), ${r.errors} errores.`,
+          `Cada petición tardó: p50 ${formatMs(r.latencyMs.p50)} · p95 ${formatMs(r.latencyMs.p95)} · p99 ${formatMs(r.latencyMs.p99)} · máx ${formatMs(r.latencyMs.max)}.`,
+          `Estado ahora: ${states || '—'}.`,
+        ]);
+      },
+      error: (err) => {
+        this.running.set(null);
+        this.simLines.set([err.error?.message ?? 'No se pudo ejecutar la ráfaga']);
+      },
+    });
+  }
+
+  /** Latencia simulada con la que se le entrega el timbre a un agente. */
+  onLatency(agent: Agent, e: Event) {
+    const ms = Number((e.target as HTMLSelectElement).value);
+    this.api.setLatency(agent.id, ms).subscribe({
+      error: (err) => this.message.set(err.error?.message ?? 'No se pudo cambiar la latencia'),
+    });
   }
 
   hangup(call: Call, event: Event) {
