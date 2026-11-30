@@ -474,9 +474,9 @@ en cada corrida:
 - La mayoría de las respuestas son `AGENT_NOT_AVAILABLE`: agentes que ya habían ganado otra llamada un instante antes.
 - **El código actual es entre un 10 % y un 20 % más lento que el original bajo esta carga** (el aviso a agentes sube de ~0,5 s a
   ~0,65 s). **No he aislado la causa.** Las sospechas son consultas adicionales por llamada (el seguimiento de devoluciones y unas
-  estadísticas del panel más ricas) compitiendo por las 20 conexiones del pool; descarté una causa concreta que sí encontré y corregí
-  (ver el siguiente punto), y mover una de esas consultas fuera del camino del timbre no mostró mejora medible. Con una sola llamada
-  la diferencia no se nota; aparece con 500 peticiones a la vez compartiendo una sola máquina.
+  estadísticas del panel más ricas) compitiendo por las 20 conexiones del pool; mover una de esas consultas
+  fuera del camino del timbre no mostró mejora medible. Con una sola llamada no se midió la diferencia (ver más abajo); lo medido es
+  con 500 peticiones a la vez compartiendo una sola máquina.
 - Una primera tanda mostraba un empeoramiento progresivo en cada repetición: era un artefacto del propio script, que reutilizaba los
   mismos 500 teléfonos, así que la segunda corrida «devolvía» las devoluciones de la primera. Ahora cada corrida usa prospectos
   distintos. Además se añadió un índice parcial sobre los eventos que el panel cuenta en cada recálculo (recorrían la tabla entera: 4 ms
