@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { config } from '../config';
 import { Db } from '../db/db.service';
 import { RealtimeService } from '../realtime/realtime.service';
 
@@ -14,6 +15,7 @@ export interface Stats {
   avgAssignmentMs: number | null;
   // métricas adicionales
   p95AssignmentMs: number | null;
+  p99AssignmentMs: number | null;
   avgNotifyMs: number | null;
   /** Desde que empieza a sonar hasta que el navegador del agente confirma que le llegó (T2'). */
   avgAckMs: number | null;
@@ -26,6 +28,14 @@ export interface Stats {
   abandoned: number;
   claimsLost: number;
   answerRate: number | null;
+  /** Veces que el proveedor reenvió un evento que ya habíamos procesado. */
+  duplicateWebhooks: number;
+  /** Llamadas con agente humano que ya terminaron, y cuánto duraron en promedio (de asignada a terminada). */
+  completedWithAgent: number;
+  avgDurationMs: number | null;
+  /** De esas, las que duraron al menos BILLABLE_MIN_SECONDS, y su proporción. */
+  billable: number;
+  billableRate: number | null;
 }
 
 @Injectable()
@@ -55,6 +65,20 @@ export class StatsService {
         (SELECT count(*) FROM agents WHERE status = 'DISCONNECTED')                   AS agents_disconnected,
         (SELECT avg(extract(epoch FROM assigned_at - coalesce(transferred_at, received_at)) * 1000)
            FROM calls WHERE assigned_at IS NOT NULL)                                  AS avg_assignment_ms,
+        (SELECT percentile_cont(0.99) WITHIN GROUP
+                  (ORDER BY extract(epoch FROM assigned_at - coalesce(transferred_at, received_at)) * 1000)
+           FROM calls WHERE assigned_at IS NOT NULL)                                  AS p99_assignment_ms,
+        (SELECT count(*) FROM call_events WHERE type = 'DUPLICATE_WEBHOOK')           AS duplicate_webhooks,
+        (SELECT count(*) FROM calls
+          WHERE status = 'COMPLETED' AND winner_agent_id IS NOT NULL
+            AND assigned_at IS NOT NULL AND ended_at IS NOT NULL)                     AS completed_with_agent,
+        (SELECT avg(extract(epoch FROM ended_at - assigned_at) * 1000) FROM calls
+          WHERE status = 'COMPLETED' AND winner_agent_id IS NOT NULL
+            AND assigned_at IS NOT NULL AND ended_at IS NOT NULL)                     AS avg_duration_ms,
+        (SELECT count(*) FROM calls
+          WHERE status = 'COMPLETED' AND winner_agent_id IS NOT NULL
+            AND assigned_at IS NOT NULL AND ended_at IS NOT NULL
+            AND extract(epoch FROM ended_at - assigned_at) >= $1::float8)             AS billable,
         (SELECT percentile_cont(0.95) WITHIN GROUP
                   (ORDER BY extract(epoch FROM assigned_at - coalesce(transferred_at, received_at)) * 1000)
            FROM calls WHERE assigned_at IS NOT NULL)                                  AS p95_assignment_ms,
@@ -70,7 +94,7 @@ export class StatsService {
         (SELECT count(*) FROM call_attempts WHERE acked_at IS NOT NULL)               AS acked,
         (SELECT count(*) FROM call_attempts WHERE notified_at IS NOT NULL)            AS notified,
         (SELECT count(*) FROM call_events WHERE type = 'CLAIM_REJECTED')              AS claims_lost
-    `);
+    `, [config.billableMinSeconds]);
     const r = rows[0];
     const n = (v: any) => (v === null || v === undefined ? null : Number(v));
     const assigned = Number(r.assigned);
@@ -86,6 +110,7 @@ export class StatsService {
       agentsDisconnected: Number(r.agents_disconnected),
       avgAssignmentMs: n(r.avg_assignment_ms),
       p95AssignmentMs: n(r.p95_assignment_ms),
+      p99AssignmentMs: n(r.p99_assignment_ms),
       avgNotifyMs: n(r.avg_notify_ms),
       avgAckMs: n(r.avg_ack_ms),
       p95AckMs: n(r.p95_ack_ms),
@@ -96,6 +121,11 @@ export class StatsService {
       abandoned: Number(r.abandoned),
       claimsLost: Number(r.claims_lost),
       answerRate: finished > 0 ? assigned / finished : null,
+      duplicateWebhooks: Number(r.duplicate_webhooks),
+      completedWithAgent: Number(r.completed_with_agent),
+      avgDurationMs: n(r.avg_duration_ms),
+      billable: Number(r.billable),
+      billableRate: Number(r.completed_with_agent) > 0 ? Number(r.billable) / Number(r.completed_with_agent) : null,
     };
   }
 

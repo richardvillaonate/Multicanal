@@ -77,6 +77,22 @@ export class MonitorComponent implements OnInit, OnDestroy {
     this.agentQuery.set((e.target as HTMLInputElement).value);
   }
 
+  /** Parte de los timbres que el agente terminó aceptando. */
+  acceptance(a: Agent): string {
+    return a.callsReceived > 0 ? `${Math.round((a.callsAccepted / a.callsReceived) * 100)} %` : '—';
+  }
+
+  /** Aceptaciones que llegaron tarde por cada llamada asignada: mide la contención entre agentes. */
+  readonly lostPerAssigned = computed(() => {
+    const s = this.stats();
+    return s && s.assigned > 0 ? (s.claimsLost / s.assigned).toFixed(2) : '—';
+  });
+
+  readonly billableRate = computed(() => {
+    const r = this.stats()?.billableRate;
+    return r === null || r === undefined ? '—' : `${Math.round(r * 100)} %`;
+  });
+
   readonly rate = computed(() => {
     const r = this.stats()?.answerRate;
     return r === null || r === undefined ? '—' : `${Math.round(r * 100)} %`;

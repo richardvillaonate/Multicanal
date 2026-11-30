@@ -495,17 +495,30 @@ que timbró y tiempo de conexión del proveedor (simulado). Por agente: nombre, 
 
 | Indicador | Cómo se calcula | Por qué lo elegí |
 |---|---|---|
-| **Asignación p95** | percentil 95 de `assigned_at − received_at` | El promedio esconde a las llamadas lentas, que son las que hacen colgar al prospecto. Si el p95 se dispara con el promedio estable, hay un problema que el promedio no muestra. |
+| **Asignación p95 y p99** | percentiles 95 y 99 de `assigned_at − received_at` | El promedio esconde a las llamadas lentas, que son las que hacen colgar al prospecto. Si el p95 se dispara con el promedio estable, hay un problema que el promedio no muestra; el p99 enseña la cola más larga. |
 | **Aviso a agentes (promedio)** | promedio de `notified_at − received_at` por intento | Aísla la velocidad **del sistema** de la velocidad **del agente**. Si sube, el problema está de nuestro lado, antes de que suene. |
 | **Tasa de respuesta** | asignadas ÷ (asignadas + sin respuesta + abandonadas) | Es la métrica de negocio: de las llamadas que ya terminaron, cuántas llegaron a un agente. |
 | **En cola / Espera en cola (promedio)** | llamadas en `QUEUED`; promedio de `ringing_at − received_at` de las que esperaron | Dice cuánto aguanta el prospecto sin agentes libres. Si sube, hay que sumar agentes en esa campaña antes de que empiecen a colgar. |
 | **Sin agentes disponibles** | llamadas en `NO_AGENTS` (esperaron en cola y nadie se liberó) | Distingue «faltan agentes» de «los agentes no contestaron». Es una alerta de capacidad, no de calidad. |
 | **Colgó el prospecto** | llamadas en `ABANDONED` (sonando o en cola) | Mide cuánto espera la gente antes de rendirse; es dinero que se pierde. |
 | **Intentos tardíos rechazados** | eventos `CLAIM_REJECTED` | Cuenta cuántos agentes llegaron segundos tarde. Si es muy alto, hay mucha competencia por pocas llamadas: sobran agentes en esa campaña o el timbrado simultáneo a todos es excesivo. |
+| **Tasa de aceptación por agente** | intentos `ACCEPTED` ÷ intentos recibidos de ese agente | Base para ver quién rinde y quién llega siempre tarde. Se ve en cada tarjeta de agente; una tasa baja con muchos «intentos tardíos» apunta a mala conexión, no a desinterés. |
+| **Intentos tardíos por llamada asignada** | `CLAIM_REJECTED` ÷ llamadas asignadas | Mide la contención: con muchos agentes por campaña, cada llamada atrae aceptaciones que pierden. Si es alta conviene repartir el timbre por oleadas. |
+| **Eventos duplicados** | eventos `DUPLICATE_WEBHOOK` | Si el proveedor reenvía más de lo normal, tiene problemas (o los tenemos al contestarle). Es una alerta de integración. |
+| **Llamadas facturables** y **duración promedio** | llamadas `COMPLETED` con agente cuya conversación (`ended_at − assigned_at`) dura al menos `BILLABLE_MIN_SECONDS` (20 s); y su promedio | Conecta la operación con lo que Ecomfy cobra: una llamada asignada que dura 3 s no es ingreso. La tasa facturable cae si los agentes contestan y cuelgan o si el prospecto no está. |
 | **Aviso por agente (promedio)** | promedio de `acked_at − ringing_at` de los intentos de ese agente | Detecta al agente que «nunca gana» por mala conexión y no por desinterés. Se ve en cada tarjeta de agente. |
 | **Agentes desconectados** | `count(agents)` en `DISCONNECTED` | Capacidad contratada que hoy no se usa; ayuda a entender un pico de «sin agentes». |
 
 ---
+
+### Métricas para Prometheus
+
+`GET /api/metrics` entrega las mismas cifras del panel en el formato de texto de Prometheus (`multicanal_calls{status=…}`,
+`multicanal_agents{status=…}`, `multicanal_assignment_seconds{quantile="0.99"}`, `multicanal_claims_lost_total`,
+`multicanal_duplicate_webhooks_total`, `multicanal_billable_calls_total`, etc.; los tiempos van en segundos). Se entra con la
+sesión del administrador o, para un raspador, con `METRICS_TOKEN` (`Authorization: Bearer <llave>`); sin ninguna de las dos
+responde 401. Las cifras sin datos se omiten en lugar de escribir `NaN`. Probado en [`metrics.spec.ts`](../backend/test/metrics.spec.ts).
+Sigue faltando lo que Prometheus hace mejor: histogramas por petición y alertas (ver *Mejoras*).
 
 ## Integración con un proveedor telefónico
 
@@ -791,6 +804,6 @@ Donde el enunciado no lo decía:
 12. Validación de firma de los webhooks del proveedor (hoy el simulador entra con la sesión del administrador).
 13. Ensayar los adaptadores de Twilio y Telnyx con cuentas de prueba reales (hoy están probados contra una API falsa), varios proveedores de salida a la vez (guardando el proveedor en cada llamada) y pantalla para administrar los números publicados.
 14. Migraciones versionadas (hoy el esquema se aplica al arrancar con `CREATE … IF NOT EXISTS`).
-15. Métricas y trazas (Prometheus/OpenTelemetry) y alertas sobre el p95 de asignación, la tasa de respuesta y las llamadas
+15. Histogramas por petición, trazas (OpenTelemetry) y alertas sobre el p95 de asignación, la tasa de respuesta y las llamadas
     sin agentes.
 16. Pruebas de extremo a extremo del panel y pruebas de falla (matar Redis o Postgres durante una carga).

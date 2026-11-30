@@ -38,6 +38,10 @@ export const config = {
   socketPingTimeoutMs: num(process.env.SOCKET_PING_TIMEOUT_MS, 5000),
   // Herramientas de simulación del panel (carrera, ráfaga, latencia por agente). Por defecto, apagadas en producción.
   simulatorEnabled: process.env.SIMULATOR_ENABLED ? process.env.SIMULATOR_ENABLED === 'true' : appEnv !== 'production',
+  // Una llamada cuenta como «facturable» si el agente habló al menos tantos segundos (regla de Live Calls de Ecomfy)
+  billableMinSeconds: num(process.env.BILLABLE_MIN_SECONDS, 20),
+  // Llave para que Prometheus lea /api/metrics sin sesión (Authorization: Bearer <llave>). Vacía = solo con sesión de administrador
+  metricsToken: process.env.METRICS_TOKEN ?? '',
   dbPoolSize: num(process.env.DB_POOL_SIZE, 20),
   // Proveedor telefónico inicial: solo se usa la primera vez que arranca el sistema con la base vacía.
   // Después los proveedores se gestionan desde el administrador.

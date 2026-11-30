@@ -56,7 +56,7 @@
     <div class="tiles">
       <div class="tile" title="El 95 % de las llamadas se asignó en este tiempo o menos. El promedio esconde a las más lentas.">
         <span>Asignación p95</span><strong>{{ ms(s.p95AssignmentMs) }}</strong>
-        <small>Las más lentas, que el promedio esconde</small>
+        <small>p99 {{ ms(s.p99AssignmentMs) }} · las más lentas, que el promedio esconde</small>
       </div>
       <div class="tile" title="Desde que empieza a sonar hasta que el navegador del agente confirma que le llegó el aviso: la latencia que percibe el agente, no solo la del servidor.">
         <span>Aviso confirmado por el agente</span><strong>{{ ms(s.avgAckMs) }}</strong>
@@ -84,7 +84,19 @@
       </div>
       <div class="tile">
         <span>Intentos tardíos</span><strong>{{ s.claimsLost }}</strong>
-        <small>Agentes que llegaron segundos después</small>
+        <small>{{ lostPerAssigned() }} por llamada asignada: mide la competencia entre agentes</small>
+      </div>
+      <div class="tile" title="Veces que el proveedor reenvió un evento que ya se había procesado. Si se dispara, el proveedor tiene problemas.">
+        <span>Eventos duplicados</span><strong>{{ s.duplicateWebhooks }}</strong>
+        <small>Reconocidos y no vueltos a procesar</small>
+      </div>
+      <div class="tile" title="Llamadas con agente que ya terminaron y duraron al menos el mínimo configurado (20 s por defecto): las que Ecomfy cobra.">
+        <span>Llamadas facturables</span><strong>{{ s.billable }}</strong>
+        <small>{{ billableRate() }} de {{ s.completedWithAgent }} terminadas con agente</small>
+      </div>
+      <div class="tile">
+        <span>Duración promedio</span><strong>{{ ms(s.avgDurationMs) }}</strong>
+        <small>De asignada a terminada, con agente</small>
       </div>
       <div class="tile">
         <span>Agentes desconectados</span><strong>{{ s.agentsDisconnected }}</strong>
@@ -243,7 +255,7 @@
           <span>@for (c of a.campaigns; track c) { <span class="chip">{{ c }}</span> } @empty { <span class="muted">sin campañas</span> }</span>
         </div>
         <div class="a-nums mono" title="Llamadas recibidas · aceptadas">
-          <span><b>{{ a.callsReceived }}</b> recibidas</span><span><b>{{ a.callsAccepted }}</b> aceptadas</span>
+          <span><b>{{ a.callsReceived }}</b> recibidas</span><span><b>{{ a.callsAccepted }}</b> aceptadas</span><span title="Aceptadas sobre recibidas"><b>{{ acceptance(a) }}</b></span>
         </div>
         <div class="a-sim" title="Lo que tarda su consola en confirmar que le llegó el timbre (promedio) y la latencia simulada con la que se le entrega">
           <span class="muted">Aviso: <b class="mono">{{ ms(a.avgAckMs) }}</b></span>

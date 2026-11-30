@@ -98,6 +98,7 @@ export interface Stats {
   agentsDisconnected: number;
   avgAssignmentMs: number | null;
   p95AssignmentMs: number | null;
+  p99AssignmentMs: number | null;
   avgNotifyMs: number | null;
   avgAckMs: number | null;
   p95AckMs: number | null;
@@ -108,6 +109,11 @@ export interface Stats {
   abandoned: number;
   claimsLost: number;
   answerRate: number | null;
+  duplicateWebhooks: number;
+  completedWithAgent: number;
+  avgDurationMs: number | null;
+  billable: number;
+  billableRate: number | null;
 }
 
 /** Lo activo: se ofrece en los selectores (por ejemplo, el simulador de llamadas). */
