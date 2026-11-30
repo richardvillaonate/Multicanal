@@ -124,9 +124,11 @@ describe('Devolución de llamada', () => {
       const agents = await Promise.all(Array.from({ length: n }, () => createAgent(t, { status: 'BUSY' })));
       const apis = await Promise.all(agents.map((a) => agentApi(a.id)));
       for (let round = 0; round < 15; round++) {
-        await t.db.query('TRUNCATE callbacks, call_events, call_attempts, calls CASCADE');
-        await lostCall();
-        const cb = await one();
+        // cada ronda con un prospecto distinto: así no hace falta vaciar tablas en medio de la prueba
+        const from = `+1305555${String(2000 + round)}`;
+        await lostCall({ from });
+        const cb = (await callbacks()).find((c) => c.from === from);
+        expect(cb).toBeDefined();
 
         const results = await Promise.all(apis.map((api) => api.post(`/api/callbacks/${cb.id}/claim`).send({})));
 
