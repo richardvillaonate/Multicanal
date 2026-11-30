@@ -270,6 +270,7 @@ Primero ejecuta **`bash scripts/verificar.sh`**: casi siempre te dice qué falta
 | [docs/PRUEBAS.md](docs/PRUEBAS.md) | Las pruebas automáticas y qué comprueba cada una. |
 | [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) | Detalle técnico: cómo se garantiza un solo ganador, métricas y decisiones. |
 | [docs/reto1/](docs/reto1/ESTRATEGIA_CONTACTABILIDAD.md) | Reto 1: la estrategia para que más prospectos contesten (también en [Word](docs/reto1/Reto%201%20-%20Estrategia%20de%20contactabilidad.docx)). |
+| [docs/DEFENSA.md](docs/DEFENSA.md) | Preparación de la defensa técnica: estructura y respuestas a las preguntas difíciles. |
 | [docs/DEMO.md](docs/DEMO.md) | Guion de demostración de 10 minutos, paso a paso. |
 | [docs/adr/](docs/adr/README.md) | Las decisiones de arquitectura más importantes, una por documento. |
 | [docs/AI-USAGE.md](docs/AI-USAGE.md) | Qué herramientas de IA se usaron para desarrollar y para qué. |
