@@ -55,11 +55,27 @@ Medido el 30 de noviembre de 2026 (hora UTC) en el entorno de pruebas de Docker.
 
 ## Estabilidad
 
-Para comprobar que el resultado es estable, repítelo:
+Para comprobar que el resultado es estable hay un comando que repite la suite completa, cada vez con una base de datos y un
+Redis nuevos (`make test-repetir`, o `make test-repetir N=25`; [`scripts/repetir-pruebas.sh`](../scripts/repetir-pruebas.sh)). Cada
+ejecución usa su propio proyecto de Docker, así que otra corrida de pruebas en paralelo no puede contaminarla, y si una corrida
+falla guarda su salida completa en un archivo para poder diagnosticarla.
 
-```bash
-for i in 1 2 3 4 5; do make test || break; done
-```
+**Resultado (30 de noviembre de 2026, hora UTC): 10 de 10 corridas pasaron, 384 de 384 pruebas cada una**, entre 103 y 134 s
+por corrida (la más lenta coincidió con otra tarea del equipo).
+
+| Corrida | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Pruebas pasadas | 384 | 384 | 384 | 384 | 384 | 384 | 384 | 384 | 384 | 384 |
+| Segundos | 103 | 105 | 109 | 111 | 112 | 134 | 121 | 112 | 111 | 105 |
+
+**Lo que falló por el camino** (se deja constancia porque así se llegó a este resultado):
+
+- Un primer intento de 10 corridas quedó **invalidado**: otra ejecución de pruebas en paralelo reconstruyó la imagen y compartía
+  contenedores con la mía, y salieron 7 y 60 fallas que no eran del código (la suite completa pasó 384 de 384 en una ejecución
+  aislada con el mismo código). Por eso cada ejecución ahora tiene su propio proyecto de Docker.
+- En el segundo intento, una corrida de 5 falló con `deadlock detected`. Era **un defecto de una prueba mía**, no del producto: un
+  `TRUNCATE` puesto en medio de la prueba de devoluciones chocaba con escrituras en segundo plano de la ronda anterior. Se
+  corrigió haciendo que cada ronda use un prospecto distinto, y el intento que vale es el de arriba, con la prueba ya corregida.
 
 Las pruebas no usan esperas fijas para el tiempo de timbrado: adelantan el vencimiento en la base de datos y llaman
 al barrido, por eso dan el mismo resultado en cada corrida.
