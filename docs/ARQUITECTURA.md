@@ -613,6 +613,13 @@ Cada login solo sirve a su rol: las credenciales del administrador no entran por
 - **Sesión**: token JWT firmado con `JWT_SECRET`, de 12 horas. Un login fallido responde siempre el mismo mensaje
   (no revela si el usuario existe) y tarda lo mismo.
 
+**Configuración segura para producción.** Con `APP_ENV=production` el servidor **se niega a arrancar** si `JWT_SECRET` o
+`SECRETS_KEY` miden menos de 32 caracteres, si `ADMIN_PASSWORD` mide menos de 12, o si alguno conserva el valor de ejemplo.
+En ese modo además solo acepta llamadas de otro dominio desde `CORS_ORIGINS` (también el WebSocket) y aplica un límite de
+peticiones por dirección y minuto (`RATE_LIMIT_PER_MINUTE`, 600 por defecto; la salud y los webhooks de los proveedores
+quedan fuera, y si Redis falla no se frena). Con `APP_ENV=local` (el valor por defecto, para probar con Docker) solo avisa en el log. Probado
+en [`security.spec.ts`](../backend/test/security.spec.ts).
+
 Seguro por defecto: un guardia global exige sesión en **todos** los endpoints (salvo login y salud) y, si el endpoint
 no declara otra cosa, rol de administrador. Lo que puede hacer un agente está declarado de forma explícita:
 
@@ -714,7 +721,7 @@ Donde el enunciado no lo decía:
 
 ## Limitaciones conocidas
 
-- Hay freno a las contraseñas probadas una tras otra (5 errores seguidos por usuario y dirección, 15 min de bloqueo), pero no un límite general de peticiones.
+- Hay freno a las contraseñas probadas una tras otra (5 errores seguidos por usuario y dirección, 15 min de bloqueo) y, con `APP_ENV=production`, un límite general por dirección (600 por minuto, ajustable). Es por dirección IP, no por usuario, y detrás de un balanceador hay que fijar `TRUST_PROXY`.
 - El administrador es una sola cuenta compartida (no hay usuarios admin ni cambio de contraseña desde la interfaz).
 - Los agentes generados comparten la contraseña `123456`: sirve para la prueba, no para producción.
 - No hay cierre de sesión en el servidor: un token sigue valiendo hasta que vence (12 h).
@@ -753,7 +760,7 @@ Donde el enunciado no lo decía:
 
 **Seguridad y operación**
 11. Rotación de tokens con *refresh*, cierre de sesión en el servidor, varios administradores y cambio de contraseña.
-12. Validación de firma de los webhooks del proveedor (hoy el simulador entra con la sesión del administrador) y límite de peticiones.
+12. Validación de firma de los webhooks del proveedor (hoy el simulador entra con la sesión del administrador).
 13. Ensayar los adaptadores de Twilio y Telnyx con cuentas de prueba reales (hoy están probados contra una API falsa), varios proveedores de salida a la vez (guardando el proveedor en cada llamada) y pantalla para administrar los números publicados.
 14. Migraciones versionadas (hoy el esquema se aplica al arrancar con `CREATE … IF NOT EXISTS`).
 15. Métricas y trazas (Prometheus/OpenTelemetry) y alertas sobre el p95 de asignación, la tasa de respuesta y las llamadas

@@ -3,8 +3,24 @@ const num = (value: string | undefined, fallback: number) => {
   return value !== undefined && value !== '' && Number.isFinite(n) ? n : fallback;
 };
 
+const list = (value: string | undefined) =>
+  (value ?? '')
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean);
+
+const appEnv = process.env.APP_ENV ?? 'local';
+
 export const config = {
   port: num(process.env.PORT, 3000),
+  // «local» (por defecto) solo avisa de los valores de ejemplo; «production» se niega a arrancar con ellos y cierra CORS.
+  appEnv,
+  // Orígenes del navegador autorizados a llamar a la API desde otro dominio (solo cuenta con APP_ENV=production)
+  corsOrigins: list(process.env.CORS_ORIGINS),
+  // Peticiones por minuto y por dirección (0 = sin límite). Por defecto solo se activa con APP_ENV=production.
+  rateLimitPerMinute: num(process.env.RATE_LIMIT_PER_MINUTE, appEnv === 'production' ? 600 : 0),
+  // Detrás de un balanceador: cuántos saltos de proxy confiar para leer la dirección real (Express «trust proxy»)
+  trustProxy: process.env.TRUST_PROXY ?? '',
   databaseUrl:
     process.env.DATABASE_URL ?? 'postgres://multicanal:multicanal@localhost:5433/multicanal',
   redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6380',
