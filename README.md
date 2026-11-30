@@ -242,12 +242,21 @@ Primero ejecuta **`bash scripts/verificar.sh`**: casi siempre te dice qué falta
 - Los 6 escenarios obligatorios de la prueba (dos agentes a la vez, desconexiones, avisos repetidos, sin agentes…).
 - Leia con voz, base de conocimiento propia, micrófono y paso a un agente humano.
 - 346 pruebas automáticas y un comando de revisión (`bash scripts/verificar.sh`).
+- **Pruebas que se auditan a sí mismas**: `make mutacion` rompe a propósito la asignación única y comprueba que las pruebas fallan, y `make test-repetir` repite la suite completa con bases nuevas ([detalle](docs/PRUEBAS.md)).
+- **Simulador en el panel** (carrera, ráfaga de 50/500, latencia por agente, corte de conexión) y **métricas** de operación: p95/p99, aceptación por agente, duplicados, llamadas facturables y `/api/metrics` para Prometheus.
+- Detección de agentes caídos en silencio (unos 10 s), arranque seguro en producción (`APP_ENV=production`), CORS por lista y límite de peticiones.
 
-**Todavía no incluye**
+**Todavía no incluye** (propuesto, no implementado)
 
-- Probado con Twilio o Telnyx reales: hoy solo contra simulaciones de sus servicios.
-- Llamadas telefónicas reales con Leia: funciona con llamadas simuladas y desde el navegador.
-- El audio entre llamante y agente no usa servidores intermedios: funciona en el mismo equipo o en la misma red local, y puede no conectar entre redes distintas.
+- **Devolución de llamada**: cuando vence la cola, la llamada termina como «sin agentes» y el prospecto se pierde. Una cola con devolución (`CALLBACK_PENDING`) sería la pieza que une este sistema con la estrategia del Reto 1 ([ADR 0004](docs/adr/0004-cola-de-espera-sin-agentes.md)).
+- **Reglas de negocio de Ecomfy en la elegibilidad**: licencia del agente por estado del prospecto, saldo y tope diario. Hoy un agente es elegible solo por estar disponible y atender la campaña y el producto.
+- **Tiempo de descanso** (*wrap-up*) tras cada llamada: el agente queda disponible al instante.
+- **Probado con Twilio o Telnyx reales**: hoy solo contra simulaciones de sus servicios.
+- **Llamadas telefónicas reales con Leia**: funciona con llamadas simuladas y desde el navegador.
+- **Audio entre llamante y agente sin servidores intermedios**: funciona en el mismo equipo o en la misma red local, y puede no conectar entre redes distintas.
+- **Pruebas del frontend** (unitarias o de extremo a extremo): todas las pruebas automáticas son del backend; la interfaz no tiene ninguna.
+- **Operación**: migraciones versionadas, alta disponibilidad de PostgreSQL y Redis, histogramas y alertas, y una prueba de carga con varias instancias detrás de un balanceador ([lista completa](docs/ARQUITECTURA.md#mejoras-para-llevarlo-a-producción)).
+- **Video de la demostración**: hay un [guion](docs/DEMO.md) para grabarlo.
 - Leia tarda unos segundos en responder (corre sin tarjeta gráfica) y, como todo modelo pequeño, puede equivocarse: por eso lo importante (cifras, pasar a un agente) lo decide el sistema y no el modelo.
 
 ---
