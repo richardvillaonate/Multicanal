@@ -31,6 +31,28 @@ El comando termina con código 0 si todo pasa. Son 346 pruebas en 19 archivos de
 | `security.spec.ts` | **Seguridad**: negarse a arrancar en producción con valores de ejemplo, CORS por lista de orígenes y límite de peticiones por minuto (la salud y los webhooks quedan fuera). |
 | `webhooks.spec.ts` | Evento duplicado (también 20 simultáneos y con Redis vacío). |
 
+## ¿Las pruebas detectan de verdad el defecto? Prueba de mutación
+
+Que las pruebas pasen no demuestra nada si también pasarían con el código roto. `make mutacion`
+([`scripts/prueba-de-mutacion.sh`](../scripts/prueba-de-mutacion.sh)) estropea a propósito el código que garantiza la
+asignación única, corre `concurrency.spec.ts` y comprueba que **falla**; al terminar restaura el código con git. La
+asignación única tiene **tres capas independientes** ([ADR 0001](adr/0001-asignacion-unica-en-postgres.md)): el `UPDATE` de la
+llamada condicionado a `RINGING`, el `UPDATE` del intento del agente condicionado a `RINGING` y el índice único
+`one_winner_per_call`.
+
+| Mutación | Resultado | Lectura |
+|---|---|---|
+| Quitar la capa 1 (llamada sin `status = 'RINGING'`) | pasa (8/8) | Esperado: las capas 2 y 3 lo cubren. Es redundancia, no un hueco. |
+| Quitar la capa 2 (intento sin `status = 'RINGING'`) | pasa (8/8) | Esperado: las capas 1 y 3 lo cubren. |
+| Quitar las capas 1 y 2 | **falla (5 de 8)** | Solo queda el índice único: rechaza al segundo ganador, pero con un error y no con `ALREADY_TAKEN`; las pruebas lo detectan. |
+| Quitar las tres capas | **falla (6 de 8)** | Dos agentes ganan la misma llamada; lo ven la prueba del índice y las de carrera. |
+| Quitar `status = 'AVAILABLE'` al marcar ocupado al agente | **falla (1 de 8)** | Un mismo agente podría ganar dos llamadas; lo detecta la prueba «un agente no gana dos a la vez». |
+
+Que quitar una sola capa no rompa nada es justamente lo que se busca: ningún cambio aislado puede dejar pasar dos ganadores.
+Medido el 30 de noviembre de 2026 (hora UTC) en el entorno de pruebas de Docker.
+
+## Estabilidad
+
 Para comprobar que el resultado es estable, repítelo:
 
 ```bash
