@@ -32,6 +32,10 @@ export const config = {
   // Tras arrancar, cuánto se espera antes de marcar como desconectados a los agentes que no volvieron (0 = no hacerlo)
   startupReconcileMs: num(process.env.STARTUP_RECONCILE_MS, 15000),
   sweepIntervalMs: num(process.env.SWEEP_INTERVAL_MS, 1000),
+  // Detección de agentes caídos en silencio (sin cierre limpio): el servidor le manda un ping a cada consola cada
+  // SOCKET_PING_INTERVAL_MS y, si no responde en SOCKET_PING_TIMEOUT_MS, la da por caída. Socket.IO trae 25 s + 20 s.
+  socketPingIntervalMs: num(process.env.SOCKET_PING_INTERVAL_MS, 5000),
+  socketPingTimeoutMs: num(process.env.SOCKET_PING_TIMEOUT_MS, 5000),
   dbPoolSize: num(process.env.DB_POOL_SIZE, 20),
   // Proveedor telefónico inicial: solo se usa la primera vez que arranca el sistema con la base vacía.
   // Después los proveedores se gestionan desde el administrador.

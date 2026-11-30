@@ -218,3 +218,49 @@ describe('Escenario 3: desconexión de un agente', () => {
     });
   });
 });
+
+describe('Agente caído en silencio (sin cierre limpio)', () => {
+  let t: TestApp;
+  const saved = { interval: config.socketPingIntervalMs, timeout: config.socketPingTimeoutMs };
+
+  beforeAll(async () => {
+    // pings rápidos para no esperar los segundos reales; se fijan antes de crear el servidor
+    config.socketPingIntervalMs = 150;
+    config.socketPingTimeoutMs = 150;
+    t = await createTestApp();
+  });
+  afterAll(async () => {
+    await t.close();
+    config.socketPingIntervalMs = saved.interval;
+    config.socketPingTimeoutMs = saved.timeout;
+  });
+  beforeEach(() => resetData(t));
+
+  /** Deja de leer del socket de red: no contesta a los pings ni avisa que se va, igual que un corte de red. */
+  const goSilent = (c: { socket: any }) => c.socket.io.engine.transport.ws._socket.pause();
+
+  it('un agente disponible que deja de responder pasa a desconectado sin que nadie cierre su conexión', async () => {
+    const a = await createAgent(t);
+    const c = await connectAgent(t, a.id);
+    expect((await getAgent(t, a.id)).status).toBe('AVAILABLE');
+
+    goSilent(c);
+    await waitFor(async () => (await getAgent(t, a.id)).status === 'DISCONNECTED', 4000);
+  });
+
+  it('la llamada que le sonaba a un agente caído en silencio se le quita y sigue para los demás', async () => {
+    const a = await createAgent(t);
+    const b = await createAgent(t);
+    const ca = await connectAgent(t, a.id);
+    const cb = await connectAgent(t, b.id);
+    const { call } = await inboundCall(t);
+    await waitFor(() => ca.has('call:ringing') && cb.has('call:ringing'));
+
+    goSilent(ca);
+    await waitFor(async () => (await attemptCounts(t, call.id)).MISSED === 1, 4000);
+
+    expect(await eventTypes(t, call.id)).toContain('AGENT_DISCONNECTED');
+    expect((await getCall(t, call.id)).status).toBe('RINGING'); // sigue sonando para B
+    expect((await accept(t, call.id, b.id)).status).toBe(200);
+  });
+});

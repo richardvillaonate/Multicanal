@@ -300,6 +300,13 @@ Si pasa la gracia sin que vuelva:
   `DISCONNECTED` en lugar de `AVAILABLE`, para no ofrecerle llamadas que no puede recibir. Si vuelve a abrir su consola
   mientras tanto, la consola recupera su llamada en curso al reconectar.
 
+**Caída en silencio (sin cierre limpio).** Un corte de red, un cable o un equipo suspendido no cierran el socket. Para no
+esperar los ~45 s que trae Socket.IO por defecto, el servidor hace ping a cada consola cada 5 s y da 5 s de espera
+(`SOCKET_PING_INTERVAL_MS`, `SOCKET_PING_TIMEOUT_MS`): a los ~10 s sin respuesta entra en el flujo normal de desconexión (más la
+gracia). Se eligió el ping del protocolo y no un latido de la consola porque los temporizadores de una pestaña en segundo plano
+se estrangulan y daría falsos desconectados (ver [ADR 0005](adr/0005-deteccion-de-agentes-caidos.md)). Probado pausando la
+lectura del socket de un cliente.
+
 Detalle: la gracia se controla en la instancia que vio caer la conexión, pero al vencer comprueba en todo el clúster
 (a través de Redis) si el agente volvió, así que reconectar a otra instancia también cuenta.
 
@@ -752,7 +759,7 @@ Donde el enunciado no lo decía:
 
 **Fiabilidad y escala**
 5. Separar en la confirmación de recepción la ida de la vuelta (relojes sincronizados o medición de reloj en el navegador) para saber la latencia solo de ida.
-6. Latidos (*heartbeat*) para detectar agentes caídos sin cierre limpio, y gracia distinta según el motivo de la desconexión.
+6. Gracia distinta según el motivo de la desconexión (cierre limpio frente a caída en silencio).
 7. Conjunto de agentes disponibles por campaña/producto en Redis para evitar la consulta de elegibilidad.
 8. Cola (por ejemplo SQS o RabbitMQ) delante de la entrada para absorber picos, y *outbox* para publicar eventos de forma fiable.
 9. PgBouncer, particionado de `call_events` por fecha, archivado y réplica de lectura para el panel.

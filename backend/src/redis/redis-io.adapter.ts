@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { IoAdapter } from '@nestjs/platform-socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import { ServerOptions } from 'socket.io';
+import { config } from '../config';
 import { corsOrigin } from '../security';
 import { RedisService } from './redis.service';
 
@@ -17,7 +18,13 @@ export class RedisIoAdapter extends IoAdapter {
   }
 
   createIOServer(port: number, options?: ServerOptions) {
-    const server = super.createIOServer(port, { ...options, cors: { origin: corsOrigin } } as ServerOptions);
+    const server = super.createIOServer(port, {
+      ...options,
+      cors: { origin: corsOrigin },
+      // ping frecuente: una consola cuya red murió sin cerrar el socket se detecta en segundos, no en 45 s
+      pingInterval: config.socketPingIntervalMs,
+      pingTimeout: config.socketPingTimeoutMs,
+    } as ServerOptions);
     server.adapter(createAdapter(this.pub, this.sub));
     return server;
   }
