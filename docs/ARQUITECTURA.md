@@ -448,37 +448,46 @@ Separarla exigiría relojes sincronizados o medir el reloj del navegador (ver *M
 3. Para cada llamada, hace que **3 agentes** de los que están sonando acepten a la vez (1.500 peticiones simultáneas).
 4. Espera a que el barrido cierre las llamadas sin ganador y **verifica la consistencia** sobre lo guardado.
 
-**Resultados** (3 corridas del 30 de noviembre de 2026 con el código actual: Docker en un portátil con procesador i5 de 8
-hilos y 19 GB, que además tenía otras aplicaciones corriendo; generador de carga, Postgres, Redis y una sola instancia del
-backend compartiendo la misma máquina; pool de 20 conexiones a Postgres):
+**Resultados** (30 de noviembre de 2026, hora UTC). Portátil con 8 hilos y 19 GB que además tenía otras aplicaciones y contenedores
+corriendo; generador de carga, Postgres, Redis y **una sola instancia** del backend compartiendo la misma máquina; pool de 20
+conexiones a Postgres. Para poder comparar con honestidad se corrió **6 veces el código actual y 6 veces el código original** (el
+commit inicial), **alternándolos** (original, actual, original, actual…) sobre pilas de Docker aisladas y con prospectos distintos
+en cada corrida:
 
-| Medida | Resultado |
-|---|---|
-| Llamadas entrantes en paralelo | 500, **0 errores** |
-| Tiempo total en recibir y distribuir las 500 | 2,0 – 2,4 s (211 – 247 llamadas/s) |
-| Latencia de cada petición de entrada, con las 500 a la vez | p50 1,1 – 1,7 s · p95 1,9 – 2,3 s · máx 2,0 – 2,3 s |
-| Latencia de una llamada sola (40 secuenciales) | p50 8,9 ms · p95 11,9 ms |
-| Aviso a agentes (T2 − T0), promedio | 249 – 407 ms con la carga · 3,4 ms sin carga |
-| Intentos de aceptación simultáneos | 1.500 en 2,6 – 2,8 s |
-| Respuestas a esos intentos | 99–100 `ASSIGNED` · 177–188 `ALREADY_TAKEN` · 1.212–1.223 `AGENT_NOT_AVAILABLE` |
-| Estado final | 99–100 asignadas y 400–401 sin respuesta (vencidas por el barrido a los 20 s) |
-| **Llamadas con más de un ganador** | **0** |
-| **Agentes con más de una llamada activa** | **0** |
+| Medida | Código actual (6 corridas) | Código original (6 corridas) |
+|---|---|---|
+| Llamadas entrantes en paralelo | 500, **0 errores** | 500, **0 errores** |
+| Tiempo total en recibir y distribuir las 500 | 2,9 – 4,0 s (125 – 171 llamadas/s) | 2,7 – 3,5 s (145 – 184 llamadas/s) |
+| Latencia de cada petición de entrada, con las 500 a la vez | p50 2,1 – 2,9 s · p95 2,8 – 3,9 s · máx 2,9 – 3,9 s | p50 1,9 – 2,4 s · p95 2,6 – 3,3 s · máx 2,6 – 3,4 s |
+| Aviso a agentes (T2 − T0), promedio | 635 – 673 ms | 494 – 564 ms |
+| Intentos de aceptación simultáneos | 1.500 en 3,1 – 4,3 s | 1.500 en 3,1 – 3,8 s |
+| Respuestas a esos intentos | 99–100 `ASSIGNED` · 180–194 `ALREADY_TAKEN` · 1.206–1.220 `AGENT_NOT_AVAILABLE` | 99–100 `ASSIGNED` · 177–190 `ALREADY_TAKEN` · 1.210–1.223 `AGENT_NOT_AVAILABLE` |
+| Estado final | 99–100 asignadas y 400–401 sin respuesta (vencidas por el barrido a los 20 s) | igual |
+| **Llamadas con más de un ganador** | **0** | **0** |
+| **Agentes con más de una llamada activa** | **0** | **0** |
 
 **Cómo leerlo**
 
-- Hay 100 agentes y 500 llamadas, y cada agente solo puede atender una a la vez: por eso como máximo ~100 llamadas se
-  asignan y el resto vence. Es lo esperado, y justamente lo que prueba que un agente no puede ganar dos llamadas.
+- **La garantía de consistencia no cambió con nada de lo que se añadió**: en las 12 corridas, 0 llamadas con dos ganadores y 0
+  agentes con dos llamadas activas. Hay 100 agentes y 500 llamadas, y cada agente solo puede atender una a la vez: por eso como máximo
+  ~100 llamadas se asignan y el resto vence. Es lo esperado, y justamente lo que prueba que un agente no puede ganar dos llamadas.
 - La mayoría de las respuestas son `AGENT_NOT_AVAILABLE`: agentes que ya habían ganado otra llamada un instante antes.
-- La latencia de ~1 s **no es lo que cuesta una llamada** (8 ms sola): es la cola de espera cuando 500 peticiones
-  llegan en el mismo instante y solo hay 20 conexiones a la base. Con más instancias o más conexiones baja.
-- Esta medición salió **más lenta que la anterior** (aviso de 137–168 ms antes, 249–407 ms ahora; entrada con p50 de 1,1–1,4 s
-  antes y 1,1–1,7 s ahora). El equipo estaba más ocupado con otras aplicaciones, y desde entonces el sistema ganó funciones
-  (confirmación de recepción, llamantes, IA). No aislé cuánto se debe a cada cosa; con una sola llamada los números son los
-  mismos de siempre (8,9 ms y 3,4 ms), así que el costo aparece solo con 500 peticiones a la vez compartiendo una sola máquina.
-- El «tiempo promedio de asignación» que muestra el panel después de esta prueba (~2,5 s) **no es del sistema**: lo
-  domina el guion, que primero deja entrar todas las llamadas y solo después hace aceptar a los agentes. La medida
-  del sistema es el aviso a agentes.
+- **El código actual es entre un 10 % y un 20 % más lento que el original bajo esta carga** (el aviso a agentes sube de ~0,5 s a
+  ~0,65 s). **No he aislado la causa.** Las sospechas son consultas adicionales por llamada (el seguimiento de devoluciones y unas
+  estadísticas del panel más ricas) compitiendo por las 20 conexiones del pool; descarté una causa concreta que sí encontré y corregí
+  (ver el siguiente punto), y mover una de esas consultas fuera del camino del timbre no mostró mejora medible. Con una sola llamada
+  la diferencia no se nota; aparece con 500 peticiones a la vez compartiendo una sola máquina.
+- Una primera tanda mostraba un empeoramiento progresivo en cada repetición: era un artefacto del propio script, que reutilizaba los
+  mismos 500 teléfonos, así que la segunda corrida «devolvía» las devoluciones de la primera. Ahora cada corrida usa prospectos
+  distintos. Además se añadió un índice parcial sobre los eventos que el panel cuenta en cada recálculo (recorrían la tabla entera: 4 ms
+  con 62.000 filas y creciendo).
+- **Los números de hoy no son comparables con los de la medición anterior** (211 – 247 llamadas/s, aviso de 249 – 407 ms): hoy el código
+  *original* solo llega a 145 – 184 llamadas/s, o sea que la máquina estaba más ocupada. Compárese solo dentro de la misma tabla. Tampoco
+  se volvió a medir la latencia de una llamada sola (8,9 ms en la medición anterior).
+- La latencia de ~2 s **no es lo que cuesta una llamada**: es la cola de espera cuando 500 peticiones llegan en el mismo instante y
+  solo hay 20 conexiones a la base. Con más instancias o más conexiones baja.
+- El «tiempo promedio de asignación» que muestra el panel después de esta prueba **no es del sistema**: lo domina el guion, que
+  primero deja entrar todas las llamadas y solo después hace aceptar a los agentes. La medida del sistema es el aviso a agentes.
 
 **Cómo respondería la arquitectura a un incremento importante de tráfico**
 
