@@ -452,6 +452,26 @@ backend compartiendo la misma máquina; pool de 20 conexiones a Postgres):
 
 ---
 
+## Simulador del panel
+
+El bloque **Escenarios de la prueba** del monitoreo dispara desde el servidor lo que en producción harían un proveedor y
+varios agentes, para poder demostrar los escenarios en vivo. Entran por los mismos métodos que usa todo lo demás
+(`CallsService.inbound` y `DistributionService.accept`): no hay atajos ni reglas propias. Solo administrador, y apagado
+con `SIMULATOR_ENABLED=false` (por defecto, apagado con `APP_ENV=production`).
+
+| Botón | Qué hace | Ruta |
+|---|---|---|
+| **Carrera: aceptan a la vez** | Entra una llamada y los agentes que están sonando (2 a 50) la aceptan en el mismo instante, desde el servidor. Devuelve quién ganó y la respuesta de cada uno. Exige al menos 2 agentes disponibles. | `POST /api/simulator/race` |
+| **Ráfaga de 50 / 500** | Entran N llamadas al mismo tiempo (hasta 1.000) como una ráfaga de webhooks. Devuelve llamadas por segundo, latencia p50/p95/p99 por petición y el estado en que quedó cada una. | `POST /api/simulator/burst` |
+| **Latencia** (en cada agente) | El timbre se entrega a ese agente 0, 200, 800 o 2.000 ms más tarde (hasta 5.000). Si otro ya ganó antes de que llegue, ese timbre no se entrega. La confirmación T2' y el promedio **Aviso** lo reflejan. | `PUT /api/simulator/agents/:id/latency` |
+| **Simular corte** (consola del agente) | La consola cierra su WebSocket y se queda desconectada hasta pulsar «Reconectar»: sirve para mostrar la desconexión antes y después de aceptar. | solo en el navegador |
+
+La carrera por el panel y la prueba [`concurrency.spec.ts`](../backend/test/concurrency.spec.ts) demuestran lo mismo desde
+ángulos distintos; la primera es para mostrarlo, la segunda para que nadie tenga que creerlo. Probado en
+[`simulator.spec.ts`](../backend/test/simulator.spec.ts).
+
+---
+
 ## Métricas del panel
 
 Las 7 que pide el enunciado y las que agregué porque, mirando el sistema, responden «¿está sano?» y «¿dónde se rompe?».
@@ -482,6 +502,7 @@ que timbró y tiempo de conexión del proveedor (simulado). Por agente: nombre, 
 | **Sin agentes disponibles** | llamadas en `NO_AGENTS` (esperaron en cola y nadie se liberó) | Distingue «faltan agentes» de «los agentes no contestaron». Es una alerta de capacidad, no de calidad. |
 | **Colgó el prospecto** | llamadas en `ABANDONED` (sonando o en cola) | Mide cuánto espera la gente antes de rendirse; es dinero que se pierde. |
 | **Intentos tardíos rechazados** | eventos `CLAIM_REJECTED` | Cuenta cuántos agentes llegaron segundos tarde. Si es muy alto, hay mucha competencia por pocas llamadas: sobran agentes en esa campaña o el timbrado simultáneo a todos es excesivo. |
+| **Aviso por agente (promedio)** | promedio de `acked_at − ringing_at` de los intentos de ese agente | Detecta al agente que «nunca gana» por mala conexión y no por desinterés. Se ve en cada tarjeta de agente. |
 | **Agentes desconectados** | `count(agents)` en `DISCONNECTED` | Capacidad contratada que hoy no se usa; ayuda a entender un pico de «sin agentes». |
 
 ---

@@ -155,6 +155,10 @@ Como llamante pulsa **Llamar a un agente**. Cuando un agente acepta, se conecta 
 
 ### Otras pruebas del panel
 
+- **Carrera** (Monitoreo → *Escenarios de la prueba*): entra una llamada y 2, 3, 5 o 10 agentes la aceptan en el mismo instante, desde el servidor. Gana uno solo y el panel muestra la respuesta de cada uno.
+- **Ráfaga de 50 o de 500 llamadas** al mismo tiempo, con llamadas por segundo y latencia p50/p95/p99.
+- **Latencia por agente**: en la tarjeta de cada agente, el timbre se le entrega 200, 800 o 2.000 ms más tarde; su «Aviso» lo refleja.
+- **Simular corte** (en la consola del agente): se corta su conexión hasta pulsar «Reconectar», antes o después de aceptar.
 - **Cuelga el prospecto** mientras suena.
 - **Reenviar el mismo evento**: el sistema detecta que es repetido y no crea otra llamada.
 - Cierra la consola de un agente mientras suena: tiene 5 segundos para volver sin perder la llamada.
@@ -237,7 +241,7 @@ Primero ejecuta **`bash scripts/verificar.sh`**: casi siempre te dice qué falta
 - Timbre en la consola del agente, y datos que se conservan.
 - Los 6 escenarios obligatorios de la prueba (dos agentes a la vez, desconexiones, avisos repetidos, sin agentes…).
 - Leia con voz, base de conocimiento propia, micrófono y paso a un agente humano.
-- 320 pruebas automáticas y un comando de revisión (`bash scripts/verificar.sh`).
+- 346 pruebas automáticas y un comando de revisión (`bash scripts/verificar.sh`).
 
 **Todavía no incluye**
 
@@ -256,6 +260,7 @@ Primero ejecuta **`bash scripts/verificar.sh`**: casi siempre te dice qué falta
 | [docs/PRUEBAS.md](docs/PRUEBAS.md) | Las pruebas automáticas y qué comprueba cada una. |
 | [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) | Detalle técnico: cómo se garantiza un solo ganador, métricas y decisiones. |
 | [docs/reto1/](docs/reto1/ESTRATEGIA_CONTACTABILIDAD.md) | Reto 1: la estrategia para que más prospectos contesten (también en [Word](docs/reto1/Reto%201%20-%20Estrategia%20de%20contactabilidad.docx)). |
+| [docs/DEMO.md](docs/DEMO.md) | Guion de demostración de 10 minutos, paso a paso. |
 | [docs/adr/](docs/adr/README.md) | Las decisiones de arquitectura más importantes, una por documento. |
 | [docs/AI-USAGE.md](docs/AI-USAGE.md) | Qué herramientas de IA se usaron para desarrollar y para qué. |
 | [docs/INTEGRACION_PROVEEDORES.md](docs/INTEGRACION_PROVEEDORES.md) y [docs/CAMBIO_DE_PROVEEDOR.md](docs/CAMBIO_DE_PROVEEDOR.md) | Conectar y cambiar de proveedor telefónico (Twilio, Telnyx). |

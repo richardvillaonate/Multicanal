@@ -9,12 +9,12 @@ docker compose -f docker-compose.test.yml up --build --abort-on-container-exit -
 # atajo con make:  make test
 ```
 
-El comando termina con código 0 si todo pasa. Son 320 pruebas en 17 archivos de [backend/test](../backend/test):
+El comando termina con código 0 si todo pasa. Son 346 pruebas en 19 archivos de [backend/test](../backend/test):
 
 | Archivo | Qué demuestra |
 |---|---|
 | `auth.spec.ts` | Login de administrador y de agentes (credenciales buenas y malas, freno tras 5 errores seguidos, cada login solo sirve a su rol), contraseñas guardadas con hash, usuario único, 401 sin sesión, 403 cuando un agente toca rutas del administrador o a otro agente, y WebSocket que rechaza tokens falsos. |
-| `concurrency.spec.ts` | 2, 3 y 10 agentes aceptan a la vez durante 25 rondas: siempre uno solo gana. Un agente no gana dos llamadas simultáneas. Aceptar justo cuando vence el tiempo deja un estado coherente. El índice único de Postgres impide dos ganadores. Lo mismo por WebSocket. |
+| `concurrency.spec.ts` | 2, 3 y 10 agentes aceptan a la vez durante 25 rondas: siempre uno solo gana. El prospecto cuelga justo cuando varios aceptan (30 rondas): o gana el cuelgue y nadie queda asignado, o gana un agente y la llamada se completa con un solo ganador. Un agente no gana dos llamadas simultáneas. Aceptar justo cuando vence el tiempo deja un estado coherente. El índice único de Postgres impide dos ganadores. Lo mismo por WebSocket. |
 | `providers.spec.ts` | **Proveedores telefónicos**: webhook con formato y firma de Twilio (firma válida, falsa, alterada, sin secreto), enrutamiento por número, reenvíos, fin de llamada, un proveedor nuevo incorporado sin tocar el motor y otro proveedor de salida conectado en su lugar. |
 | `agents-admin.spec.ts` | **Gestión de agentes**: editar (usuario, contraseña, teléfono, catálogo), activar y desactivar (login, sesión, consola y llamadas que sonaban), eliminar (con y sin historial), acciones en bloque y permisos. |
 | `catalog-admin.spec.ts` | **Gestión de campañas y productos**: crear, editar, activar/desactivar y eliminar (con y sin historial), qué cambia al desactivar (llamadas nuevas, números, selectores), limpieza en los agentes y catálogo inicial que no se vuelve a sembrar. |
@@ -24,9 +24,11 @@ El comando termina con código 0 si todo pasa. Son 320 pruebas en 17 archivos de
 | `multi-instance.spec.ts` | **Dos copias del servidor** sobre la misma base de datos y el mismo Redis: el aviso de una llamada que entra por una llega al agente conectado a la otra, el panel ve los cambios de las dos, 25 rondas de aceptaciones simultáneas repartidas entre las dos instancias (gana uno solo), el mismo evento del proveedor repetido por las dos crea una sola llamada y el barrido de llamadas vencidas desde las dos procesa cada una solo una vez. |
 | `ack.spec.ts` | **Confirmación de recepción**: el agente confirma que le llegó el timbre (queda la marca, el evento y el tiempo desde que empezó a sonar), solo cuenta la primera confirmación, un agente al que no le sonó no puede confirmar y el panel recibe el promedio, el p95 y el porcentaje confirmado. |
 | `lifecycle.spec.ts` | Elegibilidad, **sin agentes disponibles** (cola y vencimiento), ganador ocupado y liberado, tiempo de timbrado vencido, rechazos, prospecto que cuelga, eventos con marca de tiempo. |
-| `disconnect.spec.ts` | Agente que se desconecta **antes** y **después** de aceptar, y **recarga de página** durante el periodo de gracia (conserva la llamada que suena y la que está en curso). |
+| `disconnect.spec.ts` | Agente **caído en silencio** (deja de responder sin cerrar la conexión), agente que se desconecta **antes** y **después** de aceptar, y **recarga de página** durante el periodo de gracia (conserva la llamada que suena y la que está en curso). |
 | `callers.spec.ts` | **Llamantes y micrófono**: alta, edición, desactivación y baja de llamantes; login propio y permisos (un llamante no toca nada del administrador ni de otros); marcar una llamada (a un agente o directo a Leia); conversar con Leia por texto y por micrófono (audio → texto → respuesta) y sus errores; **pasar de Leia a los agentes** cuando la persona lo pide (vuelve a sonar, cola si están ocupados, no se suelta la llamada si no hay agentes); y la señalización del audio en vivo entre llamante y agente, que solo se reenvía entre las dos partes de una llamada asignada. |
 | `ai.spec.ts`, `ai-adapters.spec.ts`, `ai-units.spec.ts` | **Agente IA (Leia)** sin modelos reales: apagada por defecto y sin llamadas salientes, ajustes, base de conocimiento, llamadas con Leia (incluida la carrera «aceptar contra enviar a Leia»), respaldo por error, tiempo o saturación, protección contra cifras inventadas y forma exacta de las peticiones a Ollama y Kokoro (servidores HTTP falsos). Con los servicios reales se probó a mano: ver [docs/AGENTE_IA.md](AGENTE_IA.md#qué-se-verificó-y-cómo). |
+| `simulator.spec.ts` | **Simulador del panel**: la carrera desde el servidor (2, 3 y 10 agentes: gana uno solo), ráfagas de llamadas, latencia simulada por agente (el timbre llega más tarde, no se entrega si otro ya ganó, la confirmación lo refleja), validaciones, permisos y apagado. |
+| `security.spec.ts` | **Seguridad**: negarse a arrancar en producción con valores de ejemplo, CORS por lista de orígenes y límite de peticiones por minuto (la salud y los webhooks quedan fuera). |
 | `webhooks.spec.ts` | Evento duplicado (también 20 simultáneos y con Redis vacío). |
 
 Para comprobar que el resultado es estable, repítelo:
