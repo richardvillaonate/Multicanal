@@ -564,6 +564,32 @@ sesión del administrador o, para un raspador, con `METRICS_TOKEN` (`Authorizati
 responde 401. Las cifras sin datos se omiten en lugar de escribir `NaN`. Probado en [`metrics.spec.ts`](../backend/test/metrics.spec.ts).
 Sigue faltando lo que Prometheus hace mejor: histogramas por petición y alertas (ver *Mejoras*).
 
+### Umbrales de alerta
+
+Medir sin decidir qué hacer con el número no sirve. Estas son las alertas que propongo y qué haría cada una; están como
+reglas de Prometheus en [`ops/prometheus-alertas.yml`](../ops/prometheus-alertas.yml) (sintaxis comprobada con `promtool check rules`;
+no las he visto dispararse contra un Prometheus real). **Los umbrales son puntos de partida razonados, no verdades medidas en
+producción**: se ajustan con una o dos semanas de datos reales. Referencia de lo medido con una máquina y 500 llamadas a la vez:
+p50 de entrada de 1,1 a 1,7 s y aviso a agentes de 249 a 407 ms; una llamada sola, 9 ms.
+
+| Alerta | Umbral (durante) | Por qué ahí | Qué hacer |
+|---|---|---|---|
+| Asignación lenta | p95 > 1 s (5 min) | Con carga normal el sistema tarda milisegundos; 1 s ya es una cola en el pool de conexiones | Mirar el aviso a agentes: si también sube, es nuestro (pool, Postgres, instancias); si no, la velocidad de los agentes |
+| Asignación muy lenta (crítica) | p95 > 3 s (5 min) | Un prospecto que espera 3 s en silencio empieza a colgar | Sumar instancias o conexiones, revisar Postgres |
+| Aviso a agentes lento | media > 500 ms (5 min) | Por encima de lo medido con 500 a la vez; aísla el problema del lado del sistema | Consulta de elegibilidad, Redis, saturación del backend |
+| Consolas sin confirmar | < 90 % confirmado (10 min) | Un timbre sin confirmar es un agente que quizá no lo recibió | WebSocket caído, afinidad de sesión del balanceador, mala conexión |
+| Timbre confirmado lento | p95 > 3 s (10 min) | A los 20 s se acaba el timbrado; 3 s ya come una parte | Red o carga del cliente; ver «Aviso» por agente |
+| Tasa de respuesta baja | < 70 % en 15 min, con al menos 20 llamadas | Es la métrica de negocio; el mínimo de llamadas evita falsas alarmas | Faltan agentes o están mal configurados; avisar al líder |
+| Llamadas en cola | > 5 (2 min) | La cola es de 30 s: con 5 esperando ya hay agentes que no alcanzan | Sumar agentes disponibles en esa campaña |
+| Sin agentes disponibles (crítica) | 0 disponibles con llamadas entrando (2 min) | Todo lo que entra va a cola y luego a devolución | Llamar al equipo |
+| Devoluciones acumuladas | > 20 sin tomar (10 min) | Caducan a las 4 h: son prospectos enfriándose | Asignar a alguien |
+| Mucha contención | > 3 aceptaciones perdidas por llamada asignada (15 min) | Con 3 o más perdedoras por ganadora, el timbre simultáneo es excesivo | Valorar repartir por oleadas o bajar agentes por campaña |
+| Proveedor reenviando eventos | > 50 duplicados en 10 min | Un duplicado ocasional es normal; ráfagas indican reintentos del proveedor | Revisar latencia de nuestro webhook y el estado del proveedor |
+| Facturables bajas | < 50 % de las terminadas en 1 h, con al menos 10 | Una llamada asignada que dura menos de 20 s no es ingreso | Revisar por agente y por campaña |
+
+Las cifras en forma de proporción del panel son **acumuladas desde que se creó la base**; por eso las reglas de tasa miran una
+ventana con `delta()` sobre los conteos por estado y no el acumulado.
+
 ## Integración con un proveedor telefónico
 
 > El detalle completo —contratos, tipos de proveedor, gestión, pruebas, cómo sumar uno— está en
