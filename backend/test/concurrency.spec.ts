@@ -156,4 +156,53 @@ describe('Concurrencia y asignación única', () => {
     expect(lastCall.winnerAgentId).toBe(agents[winnerIndex].id);
     expect(await attemptCounts(t, call.id)).toEqual({ ACCEPTED: 1, CANCELLED: 2 });
   });
+
+  it('el prospecto cuelga justo cuando varios agentes aceptan: el resultado es siempre coherente (30 rondas)', async () => {
+    const agents = await Promise.all([createAgent(t), createAgent(t), createAgent(t)]);
+    let abandoned = 0;
+    let assigned = 0;
+
+    for (let round = 0; round < 30; round++) {
+      const { call } = await inboundCall(t);
+      expect(call.status).toBe('RINGING');
+
+      const [hang, ...accepts] = await Promise.all([
+        hangup(t, call.id, 'prospect'),
+        ...agents.map((a) => accept(t, call.id, a.id)),
+      ]);
+      expect(hang.status).toBe(200); // cuelgue del prospecto: nunca falla, sea cual sea el orden
+
+      const row = await getCall(t, call.id);
+      const counts = await attemptCounts(t, call.id);
+      const events = await eventTypes(t, call.id);
+      const winners = accepts.filter((r) => r.status === 200);
+
+      if (row.status === 'ABANDONED') {
+        // el cuelgue ganó: nadie se quedó con la llamada y ningún agente quedó ocupado
+        abandoned++;
+        expect(winners).toHaveLength(0);
+        for (const r of accepts) expect(r.body.outcome).toBe('CALL_ENDED');
+        expect(row.winner_agent_id).toBeNull();
+        expect(counts.ACCEPTED ?? 0).toBe(0);
+        expect(events).not.toContain('CALL_ASSIGNED');
+        for (const a of agents) expect((await getAgent(t, a.id)).status).toBe('AVAILABLE');
+      } else {
+        // un agente aceptó primero y después colgó el prospecto: la llamada se completó con un solo ganador
+        assigned++;
+        expect(row.status).toBe('COMPLETED');
+        expect(winners).toHaveLength(1);
+        expect(row.winner_agent_id).toBe(winners[0].body.call.winnerAgentId);
+        expect(counts.ACCEPTED).toBe(1);
+        expect(events.filter((e) => e === 'CALL_ASSIGNED')).toHaveLength(1);
+        expect(events.filter((e) => e === 'CALL_COMPLETED')).toHaveLength(1);
+        for (const a of agents) expect((await getAgent(t, a.id)).status).not.toBe('BUSY'); // el ganador quedó liberado
+      }
+      // en ningún caso queda un intento sonando
+      expect(counts.RINGING ?? 0).toBe(0);
+      expect(abandoned + assigned).toBe(round + 1);
+
+      // se deja a todos disponibles para la siguiente ronda
+      for (const a of agents) await t.api.patch(`/api/agents/${a.id}`).send({ status: 'AVAILABLE' }).expect(200);
+    }
+  });
 });
