@@ -223,4 +223,7 @@ CREATE TABLE IF NOT EXISTS call_events (
   at       timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 CREATE INDEX IF NOT EXISTS events_call_idx ON call_events (call_id, id);
+-- el panel cuenta estos dos tipos en cada recálculo de estadísticas: sin índice es un recorrido completo de la tabla, que
+-- crece sin límite. Parcial: solo se mantiene para esos eventos, así que casi no cuesta en escritura.
+CREATE INDEX IF NOT EXISTS events_counted_idx ON call_events (type) WHERE type IN ('CLAIM_REJECTED', 'DUPLICATE_WEBHOOK');
 `;

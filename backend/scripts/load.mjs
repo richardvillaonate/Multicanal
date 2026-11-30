@@ -81,13 +81,15 @@ async function main() {
     ),
   );
 
-  // 2) entran todas las llamadas a la vez
+  // 2) entran todas las llamadas a la vez. Cada corrida usa prospectos distintos: si se repitieran los teléfonos, la
+  //    segunda corrida «devolvería» las devoluciones de llamada de la primera, un costo real pero ajeno a lo que se mide.
+  const phoneBase = (Date.now() % 8_000_000) + 1_000_000;
   const t0 = performance.now();
   const inbound = await Promise.all(
     Array.from({ length: CALLS }, (_, i) =>
       http('POST', '/calls/inbound', {
         providerCallId: `LOAD-${RUN}-${i}`,
-        from: `+1305555${String(1000 + i).slice(-4)}`,
+        from: `+1305${phoneBase + i}`,
         campaignId: campaigns[i % campaigns.length],
         product: products[Math.floor(i / campaigns.length) % products.length],
         providerConnectMs: 80 + Math.floor(Math.random() * 300),

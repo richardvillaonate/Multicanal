@@ -61,15 +61,11 @@ export class CallsService {
       campaignId: dto.campaignId,
       product: dto.product,
     });
-    // Si este prospecto estaba esperando una devolución, ya no hace falta devolverle la llamada: llamó él
-    const returned = await this.callbacks.markReturned(dto.from, dto.campaignId, id);
-    if (returned.length) {
-      await this.events.record(this.db, id, 'CALLBACK_RETURNED', returned.find((r) => r.agentId)?.agentId ?? null, {
-        callbacks: returned.map((r) => r.id),
-      });
-    }
     // «Llamar a Leia»: la llamada no se distribuye entre los agentes, pasa directo a la agente IA
-    if (opts.skipDispatch) return { call: (await this.notifier.getCall(id))!, duplicate: false };
+    if (opts.skipDispatch) {
+      await this.closeReturnedCallbacks(id, dto);
+      return { call: (await this.notifier.getCall(id))!, duplicate: false };
+    }
     await this.distribution.dispatch({
       id,
       providerCallId: dto.providerCallId,
@@ -77,7 +73,22 @@ export class CallsService {
       campaignId: dto.campaignId,
       product: dto.product,
     });
+    // Va DESPUÉS de hacer sonar a los agentes a propósito: es bookkeeping y no debe retrasar el timbre de esta llamada
+    await this.closeReturnedCallbacks(id, dto);
     return { call: (await this.notifier.getCall(id))!, duplicate: false };
+  }
+
+  /**
+   * Si este prospecto estaba esperando una devolución, ya no hace falta devolverle la llamada: llamó él. Sus devoluciones
+   * abiertas de esa campaña se cierran y la llamada nueva deja constancia.
+   */
+  private async closeReturnedCallbacks(callId: string, dto: InboundCallDto) {
+    const returned = await this.callbacks.markReturned(dto.from, dto.campaignId, callId);
+    if (returned.length) {
+      await this.events.record(this.db, callId, 'CALLBACK_RETURNED', returned.find((r) => r.agentId)?.agentId ?? null, {
+        callbacks: returned.map((r) => r.id),
+      });
+    }
   }
 
   async list(limit = 200): Promise<CallView[]> {
