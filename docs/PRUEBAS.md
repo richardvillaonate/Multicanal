@@ -9,7 +9,7 @@ docker compose -f docker-compose.test.yml up --build --abort-on-container-exit -
 # atajo con make:  make test
 ```
 
-El comando termina con código 0 si todo pasa. Son 300 pruebas en 15 archivos de [backend/test](../backend/test):
+El comando termina con código 0 si todo pasa. Son 320 pruebas en 17 archivos de [backend/test](../backend/test):
 
 | Archivo | Qué demuestra |
 |---|---|

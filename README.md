@@ -237,7 +237,7 @@ Primero ejecuta **`bash scripts/verificar.sh`**: casi siempre te dice qué falta
 - Timbre en la consola del agente, y datos que se conservan.
 - Los 6 escenarios obligatorios de la prueba (dos agentes a la vez, desconexiones, avisos repetidos, sin agentes…).
 - Leia con voz, base de conocimiento propia, micrófono y paso a un agente humano.
-- 300 pruebas automáticas y un comando de revisión (`bash scripts/verificar.sh`).
+- 320 pruebas automáticas y un comando de revisión (`bash scripts/verificar.sh`).
 
 **Todavía no incluye**
 

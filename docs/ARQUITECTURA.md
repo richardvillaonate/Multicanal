@@ -376,9 +376,15 @@ La línea de tiempo de cada llamada se ve en el panel (clic en una fila) con la 
 - Mirar el **percentil 95** de T2 − T0 y no solo el promedio: el promedio esconde justo a los agentes que reciben tarde.
   Por eso el panel lo muestra.
 
-**Qué no mide hoy (límite honesto)**: T2 es cuando el servidor termina de emitir, no cuando el navegador del agente lo
-recibe. Para medir la latencia de punta a punta hace falta que la consola confirme la recepción (*ack*) y guardar esa
-hora como `T2'`; la diferencia T2' − T2 sería la latencia de red por agente. Es la primera mejora que haría.
+**T2' (confirmación del navegador)**: T2 es cuando el servidor termina de emitir, no cuando el navegador del agente lo
+recibe. Para medir la latencia de punta a punta, la consola confirma la recepción del timbre (evento `call:received`) y
+el servidor guarda esa hora, con su reloj, como `T2'` en `call_attempts.acked_at` (evento `AGENT_ACKED`). El panel muestra
+el promedio y el p95 de T2' − T1 (*aviso confirmado por el agente*) y el porcentaje de avisos confirmados. Está probado en
+[`ack.spec.ts`](../backend/test/ack.spec.ts).
+
+**Qué sigue sin medir (límite honesto)**: T2' es un viaje de ida y vuelta (servidor → navegador → servidor): incluye el
+regreso de la confirmación y lo que tarda la consola en procesar el aviso, así que no aísla la latencia de solo ida.
+Separarla exigiría relojes sincronizados o medir el reloj del navegador (ver *Mejoras*, punto 5).
 
 ---
 

@@ -106,7 +106,7 @@ El modelo de IA es útil pero puede equivocarse, así que **lo importante lo dec
 
 ## Qué se probó de verdad
 
-**Pruebas automáticas** (con piezas simuladas, sin modelos reales): 300 pruebas en 15 archivos, también en un entorno limpio de Docker. Detalle en [PRUEBAS.md](PRUEBAS.md).
+**Pruebas automáticas** (con piezas simuladas, sin modelos reales): 320 pruebas en 17 archivos, también en un entorno limpio de Docker. Detalle en [PRUEBAS.md](PRUEBAS.md).
 
 **Pruebas reales con los modelos funcionando** (28 al 30 de noviembre de 2026, en un equipo de 19 GB de memoria sin tarjeta gráfica):
 
