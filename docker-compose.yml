@@ -1,0 +1,197 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-multicanal}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-multicanal}
+      POSTGRES_DB: ${POSTGRES_DB:-multicanal}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"   # solo desde este equipo
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # guarda a disco: un reinicio no pierde las llaves de deduplicación de webhooks
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
+    volumes:
+      - redisdata:/data
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6380}:6379"   # solo desde este equipo
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    restart: unless-stopped
+    build:
+      context: ./backend
+      target: runtime
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgres://${POSTGRES_USER:-multicanal}:${POSTGRES_PASSWORD:-multicanal}@postgres:5432/${POSTGRES_DB:-multicanal}
+      REDIS_URL: redis://redis:6379
+      RING_TIMEOUT_MS: ${RING_TIMEOUT_MS:-20000}
+      TELEPHONY_PROVIDER: ${TELEPHONY_PROVIDER:-simulated}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-token-de-prueba}
+      TELNYX_API_KEY: ${TELNYX_API_KEY:-}
+      TELNYX_PUBLIC_KEY: ${TELNYX_PUBLIC_KEY:-}
+      DISCONNECT_GRACE_MS: ${DISCONNECT_GRACE_MS:-5000}
+      STARTUP_RECONCILE_MS: ${STARTUP_RECONCILE_MS:-15000}
+      QUEUE_TIMEOUT_MS: ${QUEUE_TIMEOUT_MS:-30000}
+      SWEEP_INTERVAL_MS: ${SWEEP_INTERVAL_MS:-1000}
+      LOGIN_MAX_FAILURES: ${LOGIN_MAX_FAILURES:-5}
+      LOGIN_LOCK_SECONDS: ${LOGIN_LOCK_SECONDS:-900}
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
+      JWT_SECRET: ${JWT_SECRET:-cambia-este-secreto-en-produccion}
+      SECRETS_KEY: ${SECRETS_KEY:-}
+      # IA local (agente Leia). Apagada por defecto: sin AI_ENABLED=true no se llama a ningún servicio de IA.
+      AI_ENABLED: ${AI_ENABLED:-false}
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma3:4b}
+      OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-90}
+      KOKORO_URL: ${KOKORO_URL:-http://kokoro:8880}
+      KOKORO_VOICE: ${KOKORO_VOICE:-ef_dora}
+      WHISPER_URL: ${WHISPER_URL:-http://whisper:8000}
+      WHISPER_MODEL: ${WHISPER_MODEL:-Systran/faster-whisper-small}
+      WHISPER_LANGUAGE: ${WHISPER_LANGUAGE:-es}
+    ports:
+      - "${BACKEND_PORT:-3000}:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    restart: unless-stopped
+    build:
+      context: ./frontend
+    ports:
+      - "${FRONTEND_PORT:-4200}:80"
+    depends_on:
+      - backend
+
+  # ---------------------------------------------------------------------------------------------
+  # IA local (perfil "ai"): se levanta solo si lo pides:  docker compose --profile ai up -d
+  # (o pon COMPOSE_PROFILES=ai en .env y bastará con `docker compose up -d`). La primera vez, los servicios
+  # «ollama-init» y «whisper-init» descargan solos los modelos; si ya están descargados, terminan en segundos.
+  # Sin puertos publicados: solo se ven desde el backend, por la red interna de Docker.
+  # ---------------------------------------------------------------------------------------------
+  ollama:
+    image: ollama/ollama:0.40.16
+    profiles: ["ai"]
+    restart: unless-stopped
+    environment:
+      OLLAMA_MAX_LOADED_MODELS: "1"   # un solo modelo cargado a la vez (CPU y RAM limitadas)
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_KEEP_ALIVE: "5m"         # descarga el modelo de la memoria tras 5 min sin uso
+    volumes:
+      - ollama-models:/root/.ollama
+    mem_limit: 6g
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  kokoro:
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0
+    profiles: ["ai"]
+    restart: unless-stopped
+    mem_limit: 3g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8880/v1/audio/voices"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 90s   # la primera vez descarga el modelo de voz
+
+  # Voz a texto (lo que dice la persona por el micrófono).
+  whisper:
+    image: ghcr.io/speaches-ai/speaches:0.8.3-cpu
+    profiles: ["ai"]
+    restart: unless-stopped
+    environment:
+      WHISPER__INFERENCE_DEVICE: cpu
+      WHISPER__COMPUTE_TYPE: int8
+      WHISPER__TTL: "300"             # descarga el modelo de la memoria tras 5 min sin uso
+      ENABLE_UI: "false"
+      LOG_LEVEL: info
+    volumes:
+      - whisper-models:/home/ubuntu/.cache/huggingface/hub
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8000/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # Descarga automática de los modelos la primera vez. Son tareas de una sola ejecución: esperan a que su servicio
+  # esté sano, bajan el modelo si falta y terminan. Mira el avance con:  docker compose logs -f ollama-init whisper-init
+  ollama-init:
+    image: ollama/ollama:0.40.16
+    profiles: ["ai"]
+    restart: "no"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      MODEL: ${OLLAMA_MODEL:-gemma3:4b}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if ollama list | grep -q "$$MODEL"; then
+          echo "El modelo $$MODEL ya está descargado."
+        else
+          echo "Descargando el modelo $$MODEL (unos 3,4 GB, tarda varios minutos)..."
+          ollama pull "$$MODEL"
+        fi
+
+  whisper-init:
+    image: ghcr.io/speaches-ai/speaches:0.8.3-cpu
+    profiles: ["ai"]
+    restart: "no"
+    depends_on:
+      whisper:
+        condition: service_healthy
+    environment:
+      MODEL: ${WHISPER_MODEL:-Systran/faster-whisper-small}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if curl -fsS http://whisper:8000/v1/models | grep -q "$$MODEL"; then
+          echo "El modelo de voz $$MODEL ya está descargado."
+        else
+          echo "Descargando el modelo de voz $$MODEL (unos 0,5 GB)..."
+          curl -fsS -X POST "http://whisper:8000/v1/models/$$MODEL" && echo
+        fi
+
+# Los datos viven en estos volúmenes, con nombre fijo (no dependen de la carpeta ni del nombre del proyecto).
+# Sobreviven a `docker compose stop/restart/up --build` y a reiniciar el equipo.
+# Solo desaparecen si se borran a propósito (`docker compose down -v` o `make reset`).
+volumes:
+  pgdata:
+    name: multicanal_pgdata
+  redisdata:
+    name: multicanal_redisdata
+  # modelos de Ollama (gemma3:4b pesa ~3,4 GB): se descargan una sola vez y se conservan
+  ollama-models:
+    name: multicanal_ollama-models
+  # modelo de reconocimiento de voz (faster-whisper-small, ~0,5 GB)
+  whisper-models:
+    name: multicanal_whisper-models

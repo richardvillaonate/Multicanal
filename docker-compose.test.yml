@@ -1,0 +1,40 @@
+name: multicanal-test
+
+# Pruebas automatizadas: base de datos y Redis desechables, sin puertos publicados.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U test -d test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  tests:
+    build:
+      context: ./backend
+      target: test
+    environment:
+      DATABASE_URL: postgres://test:test@postgres:5432/test
+      REDIS_URL: redis://redis:6379
+      RING_TIMEOUT_MS: 20000
+      SWEEP_INTERVAL_MS: 0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy

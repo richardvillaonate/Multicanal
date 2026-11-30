@@ -1,0 +1,273 @@
+<header class="page-head">
+  <div>
+    <h1>Monitoreo en vivo</h1>
+    <p class="muted">Todo se actualiza solo, sin recargar la página.</p>
+  </div>
+  <span class="live" [class.on]="connected()">{{ connected() ? 'En vivo' : 'Sin conexión…' }}</span>
+</header>
+
+@if (stats(); as s) {
+  <!-- Indicadores generales -->
+  <section class="hero" aria-label="Indicadores generales">
+    <div class="kpi">
+      <span class="k-label"><app-icon name="inbox" [size]="15" />Llamadas entrantes</span>
+      <strong>{{ s.incoming }}</strong>
+    </div>
+    <div class="kpi">
+      <span class="k-label"><app-icon name="zap" [size]="15" />En distribución</span>
+      <strong class="warn">{{ s.distributing }}</strong>
+      <small>{{ s.queued }} en cola</small>
+    </div>
+    <div class="kpi">
+      <span class="k-label"><app-icon name="check" [size]="15" />Asignadas</span>
+      <strong class="ok">{{ s.assigned }}</strong>
+    </div>
+    <div class="kpi">
+      <span class="k-label"><app-icon name="alert" [size]="15" />Sin respuesta</span>
+      <strong class="bad">{{ s.unanswered }}</strong>
+    </div>
+    <div class="kpi">
+      <span class="k-label"><app-icon name="users" [size]="15" />Agentes disponibles</span>
+      <strong class="ok">{{ s.agentsAvailable }}</strong>
+    </div>
+    <div class="kpi">
+      <span class="k-label"><app-icon name="phone" [size]="15" />Agentes ocupados</span>
+      <strong class="warn">{{ s.agentsBusy }}</strong>
+    </div>
+    @if (ai()?.serverEnabled) {
+      <div class="kpi">
+        <span class="k-label"><app-icon name="sparkles" [size]="15" />Atendidas por IA</span>
+        <strong class="ai">{{ s.aiHandled }}</strong>
+        <small>{{ aiName() }}</small>
+      </div>
+    }
+    <div class="kpi accent">
+      <span class="k-label"><app-icon name="clock" [size]="15" />Asignación promedio</span>
+      <strong>{{ ms(s.avgAssignmentMs) }}</strong>
+    </div>
+  </section>
+}
+
+<div class="row-top">
+  @if (stats(); as s) {
+  <!-- Para operar y detectar problemas -->
+  <section class="card health">
+    <h2>Para operar y detectar problemas</h2>
+    <div class="tiles">
+      <div class="tile" title="El 95 % de las llamadas se asignó en este tiempo o menos. El promedio esconde a las más lentas.">
+        <span>Asignación p95</span><strong>{{ ms(s.p95AssignmentMs) }}</strong>
+        <small>Las más lentas, que el promedio esconde</small>
+      </div>
+      <div class="tile" title="Desde que empieza a sonar hasta que el navegador del agente confirma que le llegó el aviso: la latencia que percibe el agente, no solo la del servidor.">
+        <span>Aviso confirmado por el agente</span><strong>{{ ms(s.avgAckMs) }}</strong>
+        <small>p95 {{ ms(s.p95AckMs) }} · {{ s.ackRate === null ? '—' : (s.ackRate * 100).toFixed(0) + ' % confirmado' }}</small>
+      </div>
+      <div class="tile" title="Desde que entra la llamada hasta que se avisó a los agentes.">
+        <span>Aviso a agentes</span><strong>{{ ms(s.avgNotifyMs) }}</strong>
+        <small>Si sube, el sistema está lento antes de sonar</small>
+      </div>
+      <div class="tile">
+        <span>Tasa de respuesta</span><strong>{{ rate() }}</strong>
+        <small>Asignadas sobre las ya terminadas</small>
+      </div>
+      <div class="tile" title="Tiempo que esperó en cola, en promedio, una llamada que después sí sonó a un agente.">
+        <span>Espera en cola</span><strong>{{ ms(s.avgQueueMs) }}</strong>
+        <small>Cuánto aguanta el prospecto sin agentes libres</small>
+      </div>
+      <div class="tile bad">
+        <span>Sin agentes disponibles</span><strong>{{ s.noAgents }}</strong>
+        <small>Esperaron en cola y nadie se liberó</small>
+      </div>
+      <div class="tile">
+        <span>Colgó el prospecto</span><strong>{{ s.abandoned }}</strong>
+        <small>Esperó y se rindió</small>
+      </div>
+      <div class="tile">
+        <span>Intentos tardíos</span><strong>{{ s.claimsLost }}</strong>
+        <small>Agentes que llegaron segundos después</small>
+      </div>
+      <div class="tile">
+        <span>Agentes desconectados</span><strong>{{ s.agentsDisconnected }}</strong>
+        <small>Capacidad que hoy no se usa</small>
+      </div>
+    </div>
+  </section>
+}
+  <!-- Simulador -->
+  <section class="card sim">
+    <h2>Simular llamada entrante</h2>
+    <div class="sim-form">
+      <label class="field">Campaña
+        <select [value]="campaign()" (change)="onCampaign($event)">
+          @for (c of catalog().campaigns; track c.id) {
+            <option [value]="c.id">{{ c.name }}</option>
+          }
+        </select>
+      </label>
+      <label class="field">Producto
+        <select [value]="product()" (change)="onProduct($event)">
+          @for (p of catalog().products; track p.id) {
+            <option [value]="p.id">{{ p.name }}</option>
+          }
+        </select>
+      </label>
+      <button class="primary" (click)="simulate()" [disabled]="!campaign() || !product()">
+        <app-icon name="phone" [size]="16" /> Simular llamada
+      </button>
+      <button (click)="resendLast()" [disabled]="!message()" title="Envía otra vez el mismo evento del proveedor">
+        Reenviar el mismo evento
+      </button>
+    </div>
+    @if (message()) {
+      <p class="msg">{{ message() }}</p>
+    }
+  </section>
+</div>
+
+  <!-- Llamadas -->
+  <section class="card calls">
+    <div class="card-head">
+      <h2>Llamadas</h2>
+      <span class="muted">{{ calls().length }} más recientes</span>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Call ID</th>
+            <th>Campaña</th>
+            <th>Producto</th>
+            <th>Entrada</th>
+            <th>Estado</th>
+            <th>Agente ganador</th>
+            <th>Hasta asignación</th>
+            <th>Timbrando</th>
+            <th>Conexión proveedor</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of calls(); track c.id) {
+            <tr class="clickable" [class.sel]="selected()?.call?.id === c.id" (click)="open(c)">
+              <td class="mono id" [title]="c.id">{{ c.id.slice(0, 8) }}</td>
+              <td>{{ c.campaignName }}</td>
+              <td><span class="chip">{{ c.product }}</span></td>
+              <td class="mono">{{ time(c.receivedAt, true) }}</td>
+              <td><span class="badge" [class]="'badge ' + c.status">{{ callLabel[c.status] }}</span></td>
+              <td>{{ winner(c) }}</td>
+              <td class="mono" [class.live-time]="c.status === 'QUEUED' || c.status === 'RINGING'">{{ ms(untilAssignment(c)) }}</td>
+              <td class="mono">{{ ms(ring(c)) }}</td>
+              <td class="mono">{{ ms(c.providerConnectMs) }}</td>
+              <td class="actions">
+                @if (c.status === 'RINGING' || c.status === 'QUEUED') {
+                  @if (ai()?.ready) {
+                    <button class="small ai" (click)="openAi(c, $event)" [title]="'Pasa la llamada a ' + aiName()"><app-icon name="sparkles" [size]="13" /> Enviar a {{ aiName() }}</button>
+                  }
+                  <button class="small danger" (click)="hangup(c, $event)" title="Simula que el prospecto cuelga">Colgar</button>
+                } @else if (c.status === 'WITH_AI') {
+                  <button class="small ai" (click)="openAi(c, $event)"><app-icon name="sparkles" [size]="13" /> Abrir con {{ c.aiName ?? aiName() }}</button>
+                  <button class="small" (click)="hangup(c, $event)">Terminar</button>
+                } @else if (c.status === 'ASSIGNED') {
+                  <button class="small" (click)="hangup(c, $event)">Terminar</button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="10" class="empty">
+              <app-icon name="inbox" [size]="28" />
+              <p>Todavía no hay llamadas.</p>
+              <p class="muted">Usa «Simular llamada» para probar el sistema.</p>
+            </td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+<!-- Agentes -->
+<section class="card agents">
+  <div class="card-head">
+    <h2>Agentes <span class="muted count-total">{{ agents().length }}</span></h2>
+    <div class="counts">
+      <span class="badge AVAILABLE">{{ agentCounts().AVAILABLE }} disponibles</span>
+      <span class="badge BUSY">{{ agentCounts().BUSY }} ocupados</span>
+      <span class="badge DISCONNECTED">{{ agentCounts().DISCONNECTED }} desconectados</span>
+    </div>
+    <label class="search">
+      <app-icon name="search" [size]="16" />
+      <input type="search" placeholder="Buscar agente" [value]="agentQuery()" (input)="onAgentQuery($event)" />
+    </label>
+  </div>
+  <ul class="agent-grid">
+    @for (a of filteredAgents(); track a.id) {
+      <li>
+        <div class="a-top">
+          <span class="a-name">{{ a.name }}</span>
+          <span class="badge" [class]="'badge ' + a.status">{{ agentLabel[a.status] }}</span>
+        </div>
+        <div class="a-meta">
+          <span>@for (c of a.campaigns; track c) { <span class="chip">{{ c }}</span> } @empty { <span class="muted">sin campañas</span> }</span>
+        </div>
+        <div class="a-nums mono" title="Llamadas recibidas · aceptadas">
+          <span><b>{{ a.callsReceived }}</b> recibidas</span><span><b>{{ a.callsAccepted }}</b> aceptadas</span>
+        </div>
+      </li>
+    } @empty {
+      <li class="muted empty-list">{{ agents().length ? 'Sin resultados.' : 'No hay agentes. Créalos en la sección Agentes.' }}</li>
+    }
+  </ul>
+</section>
+
+<!-- Detalle de una llamada -->
+@if (selected(); as d) {
+  <div class="backdrop" (click)="close()"></div>
+  <aside class="drawer" role="dialog" aria-label="Detalle de la llamada">
+    <div class="drawer-head">
+      <div>
+        <h2>Llamada {{ d.call.id.slice(0, 8) }}</h2>
+        <p class="muted">{{ d.call.from }}@if (d.call.callerName) { ({{ d.call.callerName }}) } · {{ d.call.campaignName }} · {{ d.call.product }}</p>
+      </div>
+      <button class="small ghost" (click)="close()" aria-label="Cerrar"><app-icon name="x" /></button>
+    </div>
+    <span class="badge" [class]="'badge ' + d.call.status">{{ callLabel[d.call.status] }}</span>
+
+    <h3>Agentes notificados</h3>
+    <ul class="plain">
+      @for (a of d.attempts; track a.agentId) {
+        <li><span>{{ a.agentName }}</span><span class="badge">{{ attemptLabel[a.status] ?? a.status }}</span></li>
+      } @empty {
+        <li class="muted">Ninguno (la llamada no llegó a sonar).</li>
+      }
+    </ul>
+
+    @if (d.aiMessages?.length) {
+      <h3>Conversación con {{ d.call.aiName ?? aiName() }}</h3>
+      <ul class="transcript">
+        @for (m of d.aiMessages; track m.id) {
+          <li [class.agent]="m.role === 'agent'">
+            <b>{{ m.role === 'agent' ? (d.call.aiName ?? aiName()) : 'Prospecto' }}</b>
+            <span>{{ m.text }}</span>
+          </li>
+        }
+      </ul>
+    }
+
+    <h3>Línea de tiempo</h3>
+    <ol class="timeline">
+      @for (e of d.events; track $index) {
+        <li>
+          <span class="off mono">{{ offset(d, e.at) }}</span>
+          <span class="what">
+            {{ eventLabel[e.type] ?? e.type }}
+            @if (e.agentName) { · <b>{{ e.agentName }}</b> }
+            <small class="muted">{{ detailText(e.detail) }}</small>
+          </span>
+        </li>
+      }
+    </ol>
+  </aside>
+}
+
+@if (aiCall(); as c) {
+  <app-ai-call [call]="c" (closed)="closeAi()" />
+}

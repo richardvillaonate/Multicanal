@@ -1,0 +1,142 @@
+<audio #remote autoplay></audio>
+
+<header class="bar">
+  <img src="logo.webp" alt="Multicanal" />
+  <span class="tag">Consola de agente</span>
+  @if (agent(); as a) {
+    <div class="me">
+      <span class="avatar">{{ a.name.charAt(0) }}</span>
+      <div class="who">
+        <b>{{ a.name }}</b>
+        <small>{{ a.username }}</small>
+      </div>
+      <button class="bell" [class.off]="!ringtone.enabled()" (click)="ringtone.setEnabled(!ringtone.enabled())"
+              [title]="ringtone.enabled() ? 'Sonido de timbre activado: clic para silenciar' : 'Sonido de timbre silenciado: clic para activar'"
+              [attr.aria-label]="ringtone.enabled() ? 'Silenciar el timbre' : 'Activar el timbre'">
+        <app-icon [name]="ringtone.enabled() ? 'bell' : 'bell-off'" [size]="16" />
+      </button>
+      <span class="live" [class.on]="connected()">{{ connected() ? 'En línea' : 'Sin conexión…' }}</span>
+      <select class="status" [class]="'status ' + a.status" [value]="a.status" (change)="setStatus($event)">
+        @for (s of statuses; track s) {
+          <option [value]="s" [selected]="s === a.status">{{ label[s] }}</option>
+        }
+      </select>
+      <button class="out" (click)="logout()" title="Cerrar sesión"><app-icon name="logout" [size]="16" /></button>
+    </div>
+  }
+</header>
+
+<div class="content">
+  @if (notFound()) {
+    <section class="card">
+      <h1>Agente no encontrado</h1>
+      <p class="muted">Tu usuario ya no existe. Pide al administrador que lo cree de nuevo.</p>
+    </section>
+  } @else if (agent(); as a) {
+    <section class="intro">
+      <h1>{{ active() ? 'Llamada en curso' : 'Llamadas entrantes' }}</h1>
+      <p class="muted">
+        Atiendes {{ a.campaigns.join(', ') || 'ninguna campaña' }} · {{ a.products.join(', ') || 'ningún producto' }}
+      </p>
+    </section>
+
+    @if (ringtone.ringing() && ringtone.enabled() && ringtone.locked()) {
+      <button class="unlock" (click)="ringtone.unlock()">
+        <app-icon name="bell" [size]="18" />
+        <span><b>Haz clic aquí para activar el sonido.</b> El navegador lo bloquea hasta que interactúas con la página.</span>
+      </button>
+    }
+
+    @for (n of notices(); track n.id) {
+      <p class="notice" [class.warn]="n.kind === 'warn'">{{ n.text }}</p>
+    }
+
+    @if (active(); as c) {
+      <section class="current">
+        <div class="c-top">
+          <span class="c-tag"><app-icon name="phone" [size]="15" /> En llamada</span>
+          <span class="timer mono">{{ elapsed(c) }}</span>
+        </div>
+        <div class="c-from">{{ c.from }}</div>
+        <p class="c-meta">{{ c.campaignName }} · {{ c.product }}@if (c.callerName) { · {{ c.callerName }} }</p>
+        @if (transcriptOf(c.id).length) {
+          <details class="prev" open>
+            <summary>Lo que habló antes con la agente IA</summary>
+            <ul>@for (m of transcriptOf(c.id); track m.id) { <li [class.ia]="m.role === 'agent'"><b>{{ m.role === 'agent' ? 'IA' : 'Persona' }}</b> {{ m.text }}</li> }</ul>
+          </details>
+        }
+        @if (rtc(); as r) {
+          <div class="voice" [class.ok]="r.state() === 'connected'" [class.bad]="r.state() === 'failed'">
+            <div class="meter" aria-hidden="true"><span [style.width.%]="r.remoteLevel() * 100"></span></div>
+            <p><b>{{ rtcText(r) }}</b></p>
+            @if (!r.micOn()) { <p class="small-note">{{ r.error() || 'Sin micrófono: solo podrás escuchar.' }}</p> }
+            @else if (r.error()) { <p class="small-note">{{ r.error() }}</p> }
+            <button class="mute" [class.on]="r.muted()" (click)="toggleMute()" [disabled]="!r.micOn()">
+              <app-icon [name]="r.muted() ? 'mic-off' : 'mic'" [size]="18" /> {{ r.muted() ? 'Micrófono apagado' : 'Micrófono encendido' }}
+            </button>
+          </div>
+        }
+        <button class="danger-solid" (click)="finish()">Terminar llamada</button>
+      </section>
+    }
+
+    <section class="incoming">
+      @for (c of ringingSorted(); track c.callId) {
+        <article class="call" [class.urgent]="secondsLeft(c) <= 5">
+          <div class="call-main">
+            <span class="ring-icon"><app-icon name="phone" [size]="22" /></span>
+            <div class="call-info">
+              <b class="from">{{ c.from }}</b>
+              <div class="meta">
+                <span class="chip">{{ c.campaignId }}</span><span class="chip">{{ c.product }}</span>
+                @if (c.fromAi) { <span class="chip ai"><app-icon name="sparkles" [size]="12" /> Pidió hablar con un agente</span> }
+                @if ((c.waitedMs ?? 0) >= 1000) {
+                  <span class="waited"><app-icon name="clock" [size]="13" /> esperó {{ (c.waitedMs! / 1000).toFixed(0) }} s</span>
+                }
+              </div>
+            </div>
+            <div class="count mono">{{ secondsLeft(c) }}<small>s</small></div>
+          </div>
+          @if (c.fromAi && transcriptOf(c.callId).length) {
+            <details class="prev">
+              <summary>Lo que habló antes con la agente IA</summary>
+              <ul>@for (m of transcriptOf(c.callId); track m.id) { <li [class.ia]="m.role === 'agent'"><b>{{ m.role === 'agent' ? 'IA' : 'Persona' }}</b> {{ m.text }}</li> }</ul>
+            </details>
+          }
+          <div class="bar-left"><span [style.width.%]="pctLeft(c)"></span></div>
+          <div class="buttons">
+            <button class="ok big" (click)="accept(c)"><app-icon name="check" [size]="18" /> Aceptar</button>
+            <button class="big" (click)="reject(c)">Rechazar</button>
+          </div>
+        </article>
+      } @empty {
+        @if (!active()) {
+          <div class="idle">
+            <app-icon name="phone" [size]="30" />
+            <p class="idle-title">
+              @if (a.status === 'AVAILABLE') { Esperando llamadas… } @else { No estás disponible }
+            </p>
+            <p class="muted">
+              @if (a.status === 'AVAILABLE') { Te sonarán aquí en cuanto entre una para tus campañas. }
+              @else { Cambia tu estado a «Disponible» para recibir llamadas. }
+            </p>
+            <button class="small test-ring" (click)="ringtone.test()" [disabled]="!ringtone.enabled()">
+              <app-icon name="bell" [size]="14" /> Probar el sonido
+            </button>
+          </div>
+        }
+      }
+    </section>
+
+    <section class="stats">
+      <div><span>Recibidas</span><strong>{{ a.callsReceived }}</strong></div>
+      <div><span>Aceptadas</span><strong>{{ a.callsAccepted }}</strong></div>
+      <div>
+        <span>Tasa de aceptación</span>
+        <strong>{{ a.callsReceived ? ((a.callsAccepted / a.callsReceived) * 100).toFixed(0) + ' %' : '—' }}</strong>
+      </div>
+    </section>
+  } @else {
+    <p class="muted">Cargando…</p>
+  }
+</div>

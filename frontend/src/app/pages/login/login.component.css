@@ -1,0 +1,57 @@
+:host { display: block; }
+
+.page { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+
+/* ---------- panel de marca ---------- */
+.brand {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 48px 56px;
+  color: #dbe7f7;
+  background:
+    radial-gradient(520px 420px at 105% 105%, rgba(56, 208, 255, 0.22), transparent 70%),
+    radial-gradient(480px 360px at -10% -10%, rgba(47, 139, 255, 0.28), transparent 70%),
+    linear-gradient(155deg, var(--navy-800), var(--navy-950));
+}
+.brand::after {
+  content: '';
+  position: absolute;
+  inset: auto -120px -160px auto;
+  width: 420px; height: 420px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 0 60px rgba(255, 255, 255, 0.025), 0 0 0 130px rgba(255, 255, 255, 0.02);
+  pointer-events: none;
+}
+.logo { width: min(300px, 70%); height: auto; }
+.pitch { position: relative; z-index: 1; max-width: 460px; }
+.pitch h2 { color: #fff; font-size: clamp(26px, 3.2vw, 38px); line-height: 1.15; font-weight: 700; margin-bottom: 16px; }
+.pitch p { color: #a9bddb; font-size: 15px; line-height: 1.6; }
+.foot { font-size: 12.5px; color: #7e95b6; letter-spacing: 0.04em; position: relative; z-index: 1; }
+
+/* ---------- formulario ---------- */
+.panel { display: grid; place-items: center; padding: 32px; background: var(--bg); }
+form { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 16px; }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent-strong); }
+h1 { font-size: 28px; }
+.muted { margin-top: -8px; }
+input { width: 100%; padding: 12px 14px; font-size: 15px; }
+button.primary { padding: 13px; font-size: 15px; margin-top: 4px; }
+.info { padding: 10px 14px; background: var(--warn-soft); color: var(--warn); border-radius: var(--radius-sm); font-weight: 550; }
+.error { padding: 10px 14px; background: var(--bad-soft); color: var(--bad); border-radius: var(--radius-sm); font-weight: 550; }
+.other { text-align: center; font-size: 13px; color: var(--muted); margin-top: 6px; }
+.other a { font-weight: 650; text-decoration: none; }
+.other a:hover { text-decoration: underline; }
+
+@media (max-width: 860px) {
+  .page { grid-template-columns: 1fr; }
+  .brand { padding: 28px 24px; gap: 20px; }
+  .pitch p, .foot { display: none; }
+  .pitch h2 { font-size: 22px; margin: 0; }
+  .logo { width: 180px; }
+  .panel { padding: 28px 20px 44px; align-items: start; }
+}

@@ -1,0 +1,217 @@
+<header class="page-head">
+  <div>
+    <h1>Agentes</h1>
+    <p class="muted">
+      Crea, edita, activa, desactiva y elimina agentes. Cada agente entra por <code>/agente/login</code> con su usuario y contraseña.
+    </p>
+  </div>
+  <div class="actions">
+    <button (click)="generate(100)" [disabled]="generating()" title="Nombre, campañas y productos al azar; usuario nombre.apellido y contraseña 123456">
+      <app-icon name="zap" [size]="16" /> {{ generating() ? 'Generando…' : 'Generar 100 agentes' }}
+    </button>
+    <button class="primary" (click)="openCreate()"><app-icon name="plus" [size]="16" /> Nuevo agente</button>
+  </div>
+</header>
+
+@if (notice(); as n) {
+  <div class="notice" [class.ok]="n.kind === 'ok'" [class.bad]="n.kind === 'bad'">
+    <p>{{ n.text }}</p>
+    @if (n.details?.length) {
+      <ul>@for (d of n.details; track d) { <li>{{ d }}</li> }</ul>
+      <button class="small" (click)="notice.set(null)">Cerrar</button>
+    }
+  </div>
+}
+
+<section class="card list">
+  <div class="toolbar">
+    <label class="search">
+      <app-icon name="search" [size]="16" />
+      <input type="search" placeholder="Buscar por nombre, usuario o teléfono" [value]="query()" (input)="onQuery($event)" />
+    </label>
+    <div class="filters" role="group" aria-label="Filtrar">
+      <button class="f" [class.on]="filter() === 'ALL'" (click)="setFilter('ALL')">Todos <b>{{ agents().length }}</b></button>
+      <button class="f" [class.on]="filter() === 'AVAILABLE'" (click)="setFilter('AVAILABLE')">Disponibles <b>{{ counts().AVAILABLE }}</b></button>
+      <button class="f" [class.on]="filter() === 'BUSY'" (click)="setFilter('BUSY')">Ocupados <b>{{ counts().BUSY }}</b></button>
+      <button class="f" [class.on]="filter() === 'DISCONNECTED'" (click)="setFilter('DISCONNECTED')">Desconectados <b>{{ counts().DISCONNECTED }}</b></button>
+      <button class="f" [class.on]="filter() === 'INACTIVE'" (click)="setFilter('INACTIVE')">Desactivados <b>{{ counts().INACTIVE }}</b></button>
+    </div>
+  </div>
+
+  @if (selectedCount() > 0) {
+    <div class="bulkbar">
+      <b>{{ selectedCount() }} {{ selectedCount() === 1 ? 'seleccionado' : 'seleccionados' }}</b>
+      <button class="small" (click)="bulk('enable')" [disabled]="busy()">Activar</button>
+      <button class="small" (click)="bulk('disable')" [disabled]="busy()">Desactivar</button>
+      <button class="small danger" (click)="askBulkDelete()" [disabled]="busy()"><app-icon name="trash" [size]="14" /> Eliminar</button>
+      <button class="small ghost" (click)="clearSelection()">Limpiar selección</button>
+    </div>
+  }
+
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th class="check"><input type="checkbox" [checked]="allVisibleSelected()" (change)="toggleAll()" aria-label="Seleccionar todos" /></th>
+          <th>Agente</th>
+          <th>Estado</th>
+          <th>Campañas</th>
+          <th>Productos</th>
+          <th class="num">Recibidas</th>
+          <th class="num">Aceptadas</th>
+          <th class="end">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (a of visible(); track a.id) {
+          <tr [class.inactive]="!a.active" [class.sel]="isSelected(a.id)">
+            <td class="check"><input type="checkbox" [checked]="isSelected(a.id)" (change)="toggleSelect(a.id)" [attr.aria-label]="'Seleccionar ' + a.name" /></td>
+            <td>
+              <div class="who">
+                <span class="avatar">{{ a.name.charAt(0) }}</span>
+                <div>
+                  <b>{{ a.name }}</b>
+                  @if (!a.active) { <span class="tag-off">Desactivado</span> }
+                  <div class="sub mono">{{ a.username ?? '—' }}{{ a.phone ? ' · ' + a.phone : '' }}</div>
+                </div>
+              </div>
+            </td>
+            <td>
+              <select class="status" [class]="'status ' + a.status" [value]="a.status" [disabled]="!a.active" (change)="setStatus(a, $event)">
+                @for (s of statuses; track s) {
+                  <option [value]="s" [selected]="s === a.status">{{ label[s] }}</option>
+                }
+              </select>
+            </td>
+            <td>
+              @for (c of optionsFor('campaigns', a); track c.id) {
+                <button type="button" class="opt small" [class.on]="a.campaigns.includes(c.id)" [class.off]="!c.active" [title]="c.active ? c.name : c.name + ' (desactivada)'" (click)="toggleOf(a, 'campaigns', c.id)">{{ c.id }}</button>
+              }
+            </td>
+            <td>
+              @for (p of optionsFor('products', a); track p.id) {
+                <button type="button" class="opt small" [class.on]="a.products.includes(p.id)" [class.off]="!p.active" [title]="p.active ? p.name : p.name + ' (desactivado)'" (click)="toggleOf(a, 'products', p.id)">{{ p.id }}</button>
+              }
+            </td>
+            <td class="num mono">{{ a.callsReceived }}</td>
+            <td class="num mono">{{ a.callsAccepted }}</td>
+            <td class="end">
+              <div class="row-actions">
+                <label class="switch" [title]="a.active ? 'Desactivar' : 'Activar'">
+                  <input type="checkbox" [checked]="a.active" (change)="setActive(a, !a.active)" [attr.aria-label]="(a.active ? 'Desactivar ' : 'Activar ') + a.name" />
+                  <span></span>
+                </label>
+                <button class="small" (click)="openEdit(a)" title="Editar"><app-icon name="edit" [size]="14" /></button>
+                <button class="small danger" (click)="askDelete(a)" title="Eliminar"><app-icon name="trash" [size]="14" /></button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="8" class="empty">
+            <app-icon name="users" [size]="28" />
+            <p>{{ agents().length ? 'Ningún agente coincide con el filtro.' : 'Aún no hay agentes registrados.' }}</p>
+          </td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Crear / editar -->
+@if (drawer(); as d) {
+  <div class="backdrop" (click)="closeDrawer()"></div>
+  <aside class="drawer" role="dialog" [attr.aria-label]="d.mode === 'create' ? 'Nuevo agente' : 'Editar agente'">
+    <div class="d-head">
+      <div>
+        <h2>{{ d.mode === 'create' ? 'Nuevo agente' : 'Editar «' + editing()!.name + '»' }}</h2>
+        <p class="muted">{{ d.mode === 'create' ? 'Datos de acceso y qué atiende.' : 'Los cambios surten efecto al guardar.' }}</p>
+      </div>
+      <button class="small ghost" (click)="closeDrawer()" aria-label="Cerrar"><app-icon name="x" /></button>
+    </div>
+
+    <div class="form">
+      <label class="field">Nombre
+        <input type="text" [value]="name()" (input)="onName($event)" placeholder="Ej. María López" maxlength="80" />
+      </label>
+      <div class="two">
+        <label class="field">Usuario
+          <input type="text" [value]="username()" (input)="onUsername($event)" placeholder="maria.lopez" maxlength="40" autocomplete="off" />
+        </label>
+        <label class="field">{{ d.mode === 'create' ? 'Contraseña' : 'Nueva contraseña (opcional)' }}
+          <input type="password" [value]="password()" (input)="onPassword($event)" [placeholder]="d.mode === 'create' ? 'mínimo 6 caracteres' : 'vacío = no cambiarla'" maxlength="100" autocomplete="new-password" />
+        </label>
+      </div>
+      <label class="field">Teléfono (opcional)
+        <input type="text" [value]="phone()" (input)="onPhone($event)" placeholder="+13055550100" maxlength="16" autocomplete="off" />
+        <small class="help">Con un proveedor telefónico real, a este número se conecta la llamada cuando el agente la gana.</small>
+      </label>
+
+      <div class="group">
+        <span class="field-label">Campañas</span>
+        <div class="options">
+          @for (c of optionsFor('campaigns', editing()); track c.id) {
+            <button type="button" class="opt" [class.on]="pickedCampaigns().includes(c.id)" [class.off]="!c.active" (click)="toggle('campaigns', c.id)">{{ c.name }}{{ c.active ? '' : ' (desactivada)' }}</button>
+          } @empty { <span class="muted">No hay campañas activas. Créalas en Campañas.</span> }
+        </div>
+      </div>
+      <div class="group">
+        <span class="field-label">Productos que puede atender</span>
+        <div class="options">
+          @for (p of optionsFor('products', editing()); track p.id) {
+            <button type="button" class="opt" [class.on]="pickedProducts().includes(p.id)" [class.off]="!p.active" (click)="toggle('products', p.id)">{{ p.name }}{{ p.active ? '' : ' (desactivado)' }}</button>
+          } @empty { <span class="muted">No hay productos activos. Créalos en Productos.</span> }
+        </div>
+      </div>
+
+      @if (d.mode === 'edit') {
+        <label class="toggle-row">
+          <span class="switch"><input type="checkbox" [checked]="active()" (change)="onActive($event)" /><span></span></span>
+          <span>
+            <b>{{ active() ? 'Agente activo' : 'Agente desactivado' }}</b>
+            <small class="help">Un agente desactivado no recibe llamadas ni puede entrar; se conserva su historial.</small>
+          </span>
+        </label>
+      }
+    </div>
+
+    @if (formError()) { <p class="notice bad">{{ formError() }}</p> }
+
+    <div class="d-foot">
+      <button (click)="closeDrawer()">Cancelar</button>
+      <button class="primary" (click)="save()" [disabled]="!canSave">{{ saving() ? 'Guardando…' : (d.mode === 'create' ? 'Crear agente' : 'Guardar cambios') }}</button>
+    </div>
+  </aside>
+}
+
+<!-- Confirmar eliminación -->
+@if (deleting(); as a) {
+  <div class="backdrop" (click)="cancelDelete()"></div>
+  <div class="modal" role="alertdialog" aria-label="Eliminar agente">
+    <h2>¿Eliminar a «{{ a.name }}»?</h2>
+    <p>Se borra su usuario y su configuración. Solo se puede eliminar a un agente que nunca recibió una llamada.</p>
+    @if (deleteError()) { <p class="notice bad">{{ deleteError() }}</p> }
+    <div class="d-foot">
+      <button (click)="cancelDelete()">Cancelar</button>
+      @if (deleteError()) {
+        <button class="primary" (click)="deactivateInstead()">Desactivarlo en su lugar</button>
+      } @else {
+        <button class="danger-solid" (click)="confirmDelete()" [disabled]="busy()">{{ busy() ? 'Eliminando…' : 'Eliminar' }}</button>
+      }
+    </div>
+  </div>
+}
+
+@if (bulkDeleting()) {
+  <div class="backdrop" (click)="cancelDelete()"></div>
+  <div class="modal" role="alertdialog" aria-label="Eliminar agentes">
+    <h2>¿Eliminar {{ selectedCount() }} {{ selectedCount() === 1 ? 'agente' : 'agentes' }}?</h2>
+    <p>
+      Se eliminan los que nunca recibieron una llamada. A los que ya tienen historial no se les toca: el resultado te dirá
+      cuáles son para que los desactives.
+    </p>
+    <div class="d-foot">
+      <button (click)="cancelDelete()">Cancelar</button>
+      <button class="danger-solid" (click)="confirmBulkDelete()" [disabled]="busy()">{{ busy() ? 'Eliminando…' : 'Eliminar' }}</button>
+    </div>
+  </div>
+}

@@ -1,0 +1,183 @@
+/* Tipografías: Sora para títulos y cifras (geométrica, con carácter) e Inter para el texto. Se sirven desde el propio build. */
+@import '@fontsource-variable/sora';
+@import '@fontsource-variable/inter';
+
+:root {
+  /* Identidad: azul marino */
+  --navy-950: #061220;
+  --navy-900: #0a1b33;
+  --navy-800: #10284a;
+  --navy-700: #183862;
+  --navy-600: #244d85;
+  --brand-dark: var(--navy-900);
+
+  --accent: #2f8bff;
+  --accent-strong: #1b6fe0;
+  --accent-soft: #e5f0ff;
+  --cyan: #38d0ff;
+
+  --bg: #eff3f9;
+  --surface: #ffffff;
+  --border: #dde5f0;
+  --text: #0d1a2d;
+  --muted: #5b6e88;
+
+  --ok: #0c9468;
+  --ok-soft: #dcf5ea;
+  --warn: #b0650a;
+  --warn-soft: #fff0d2;
+  --bad: #c0352b;
+  --bad-soft: #fde4e1;
+  --gray-soft: #e8edf5;
+  --primary: var(--accent);
+  --primary-soft: var(--accent-soft);
+
+  --radius: 14px;
+  --radius-sm: 10px;
+  --shadow: 0 1px 2px rgba(10, 27, 51, 0.05), 0 10px 28px rgba(10, 27, 51, 0.06);
+  --font-display: 'Sora Variable', 'Sora', system-ui, sans-serif;
+  --font-body: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  font-family: var(--font-body);
+  color: var(--text);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.015em; color: var(--navy-900); margin: 0; }
+h1 { font-size: 26px; font-weight: 700; }
+h2 { font-size: 16px; font-weight: 650; margin-bottom: 14px; }
+h3 { font-size: 13px; font-weight: 650; }
+p { margin: 0; }
+a { color: var(--accent-strong); }
+
+.muted { color: var(--muted); }
+.mono { font-variant-numeric: tabular-nums; }
+
+/* ---------- tarjetas ---------- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow);
+}
+
+/* ---------- botones y campos ---------- */
+button, select, input { font: inherit; color: inherit; }
+button {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  padding: 8px 14px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.05s;
+}
+button:hover:not(:disabled) { background: #f4f7fc; border-color: #c9d5e6; }
+button:active:not(:disabled) { transform: translateY(1px); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid rgba(47, 139, 255, 0.35); outline-offset: 1px; }
+button.primary {
+  background: linear-gradient(180deg, var(--accent), var(--accent-strong));
+  border-color: var(--accent-strong);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(27, 111, 224, 0.28);
+}
+button.primary:hover:not(:disabled) { background: linear-gradient(180deg, #4698ff, var(--accent-strong)); border-color: var(--accent-strong); }
+button.dark { background: var(--navy-900); border-color: var(--navy-900); color: #fff; }
+button.dark:hover:not(:disabled) { background: var(--navy-700); border-color: var(--navy-700); }
+button.danger { color: var(--bad); border-color: #f0bdb8; background: #fff; }
+button.danger:hover:not(:disabled) { background: var(--bad-soft); }
+button.ok { background: var(--ok); border-color: var(--ok); color: #fff; box-shadow: 0 4px 12px rgba(12, 148, 104, 0.28); }
+button.ok:hover:not(:disabled) { background: #0a7f59; border-color: #0a7f59; }
+button.small { padding: 4px 10px; font-size: 12px; border-radius: 8px; }
+button.ghost { background: transparent; border-color: transparent; }
+
+select, input[type='text'], input[type='password'], input[type='search'] {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  background: var(--surface);
+  min-width: 0;
+}
+select:hover, input:hover { border-color: #c4d2e6; }
+
+label.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: var(--muted); }
+
+/* ---------- tablas ---------- */
+table { width: 100%; border-collapse: collapse; }
+th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  padding: 10px 12px;
+  border-bottom: 0;
+  box-shadow: inset 0 -1px 0 var(--border);
+  white-space: nowrap;
+  background: #f7f9fd;
+  position: sticky;
+  top: 0;
+}
+td { padding: 11px 12px; border-bottom: 1px solid #edf1f8; vertical-align: middle; }
+tbody tr:last-child td { border-bottom: none; }
+
+/* ---------- etiquetas ---------- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  background: var(--gray-soft);
+  color: var(--muted);
+}
+.badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.badge.RINGING, .badge.RECEIVED, .badge.QUEUED { background: var(--warn-soft); color: var(--warn); }
+.badge.ASSIGNED, .badge.AVAILABLE { background: var(--ok-soft); color: var(--ok); }
+.badge.WITH_AI { background: #ece8ff; color: #5b3fd0; }
+.badge.COMPLETED { background: var(--accent-soft); color: var(--accent-strong); }
+.badge.NO_ANSWER, .badge.NO_AGENTS, .badge.ABANDONED { background: var(--bad-soft); color: var(--bad); }
+.badge.BUSY { background: var(--warn-soft); color: var(--warn); }
+.badge.DISCONNECTED { background: var(--gray-soft); color: var(--muted); }
+.badge.RINGING::before, .badge.QUEUED::before { animation: blink 1.1s ease-in-out infinite; }
+
+.chip {
+  display: inline-block;
+  padding: 1px 8px;
+  margin: 1px 4px 1px 0;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.live {
+  white-space: nowrap;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--bad-soft);
+  color: var(--bad);
+  font-size: 12px;
+  font-weight: 650;
+}
+.live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.live.on { background: var(--ok-soft); color: var(--ok); }
+.live.on::before { animation: pulse-dot 1.6s ease-out infinite; }
+
+@keyframes blink { 50% { opacity: 0.25; } }
+@keyframes pulse-dot {
+  0% { box-shadow: 0 0 0 0 rgba(12, 148, 104, 0.5); }
+  100% { box-shadow: 0 0 0 8px rgba(12, 148, 104, 0); }
+}

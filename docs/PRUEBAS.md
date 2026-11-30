@@ -1,0 +1,39 @@
+# Pruebas automáticas
+
+Hay pruebas automáticas que comprueban que todo funciona, incluidos los casos difíciles (dos agentes aceptando a la vez, agentes que se desconectan, avisos repetidos, etc.). Se ejecutan con un solo comando y usan una base de datos desechable: **no tocan tus datos**.
+
+> Estas pruebas usan una IA simulada. Para comprobar la IA real (texto, voz y micrófono) usa `bash scripts/verificar.sh --profundo` (atajo: `make verificar-profundo`).
+
+```bash
+docker compose -f docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from tests
+# atajo con make:  make test
+```
+
+El comando termina con código 0 si todo pasa. Son 300 pruebas en 15 archivos de [backend/test](../backend/test):
+
+| Archivo | Qué demuestra |
+|---|---|
+| `auth.spec.ts` | Login de administrador y de agentes (credenciales buenas y malas, freno tras 5 errores seguidos, cada login solo sirve a su rol), contraseñas guardadas con hash, usuario único, 401 sin sesión, 403 cuando un agente toca rutas del administrador o a otro agente, y WebSocket que rechaza tokens falsos. |
+| `concurrency.spec.ts` | 2, 3 y 10 agentes aceptan a la vez durante 25 rondas: siempre uno solo gana. Un agente no gana dos llamadas simultáneas. Aceptar justo cuando vence el tiempo deja un estado coherente. El índice único de Postgres impide dos ganadores. Lo mismo por WebSocket. |
+| `providers.spec.ts` | **Proveedores telefónicos**: webhook con formato y firma de Twilio (firma válida, falsa, alterada, sin secreto), enrutamiento por número, reenvíos, fin de llamada, un proveedor nuevo incorporado sin tocar el motor y otro proveedor de salida conectado en su lugar. |
+| `agents-admin.spec.ts` | **Gestión de agentes**: editar (usuario, contraseña, teléfono, catálogo), activar y desactivar (login, sesión, consola y llamadas que sonaban), eliminar (con y sin historial), acciones en bloque y permisos. |
+| `catalog-admin.spec.ts` | **Gestión de campañas y productos**: crear, editar, activar/desactivar y eliminar (con y sin historial), qué cambia al desactivar (llamadas nuevas, números, selectores), limpieza en los agentes y catálogo inicial que no se vuelve a sembrar. |
+| `providers-admin.spec.ts` | **Gestión de proveedores desde el administrador**: crear, editar, activar, probar y eliminar; credenciales cifradas y nunca devueltas; reglas de activación (incompleto, llamadas en curso, concurrencia); historial sin valores; permisos. |
+| `provider-switch.spec.ts` | **Twilio y Telnyx de punta a punta contra una API falsa**, creados desde la API: webhooks firmados, órdenes con el formato documentado (`bridge`, `transfer`, `answer`, `hangup`), fallas del proveedor, **cambio de proveedor en caliente sin reiniciar** y estado de la integración. |
+| `queue.spec.ts` | **Cola de espera**: el agente que se libera (al terminar, al conectarse o al ponerse disponible) recibe la llamada que sigue sin tomar, orden y una llamada por agente, dos agentes que se liberan a la vez, prospecto que cuelga en cola y red de seguridad del barrido. |
+| `multi-instance.spec.ts` | **Dos copias del servidor** sobre la misma base de datos y el mismo Redis: el aviso de una llamada que entra por una llega al agente conectado a la otra, el panel ve los cambios de las dos, 25 rondas de aceptaciones simultáneas repartidas entre las dos instancias (gana uno solo), el mismo evento del proveedor repetido por las dos crea una sola llamada y el barrido de llamadas vencidas desde las dos procesa cada una solo una vez. |
+| `ack.spec.ts` | **Confirmación de recepción**: el agente confirma que le llegó el timbre (queda la marca, el evento y el tiempo desde que empezó a sonar), solo cuenta la primera confirmación, un agente al que no le sonó no puede confirmar y el panel recibe el promedio, el p95 y el porcentaje confirmado. |
+| `lifecycle.spec.ts` | Elegibilidad, **sin agentes disponibles** (cola y vencimiento), ganador ocupado y liberado, tiempo de timbrado vencido, rechazos, prospecto que cuelga, eventos con marca de tiempo. |
+| `disconnect.spec.ts` | Agente que se desconecta **antes** y **después** de aceptar, y **recarga de página** durante el periodo de gracia (conserva la llamada que suena y la que está en curso). |
+| `callers.spec.ts` | **Llamantes y micrófono**: alta, edición, desactivación y baja de llamantes; login propio y permisos (un llamante no toca nada del administrador ni de otros); marcar una llamada (a un agente o directo a Leia); conversar con Leia por texto y por micrófono (audio → texto → respuesta) y sus errores; **pasar de Leia a los agentes** cuando la persona lo pide (vuelve a sonar, cola si están ocupados, no se suelta la llamada si no hay agentes); y la señalización del audio en vivo entre llamante y agente, que solo se reenvía entre las dos partes de una llamada asignada. |
+| `ai.spec.ts`, `ai-adapters.spec.ts`, `ai-units.spec.ts` | **Agente IA (Leia)** sin modelos reales: apagada por defecto y sin llamadas salientes, ajustes, base de conocimiento, llamadas con Leia (incluida la carrera «aceptar contra enviar a Leia»), respaldo por error, tiempo o saturación, protección contra cifras inventadas y forma exacta de las peticiones a Ollama y Kokoro (servidores HTTP falsos). Con los servicios reales se probó a mano: ver [docs/AGENTE_IA.md](AGENTE_IA.md#qué-se-verificó-y-cómo). |
+| `webhooks.spec.ts` | Evento duplicado (también 20 simultáneos y con Redis vacío). |
+
+Para comprobar que el resultado es estable, repítelo:
+
+```bash
+for i in 1 2 3 4 5; do make test || break; done
+```
+
+Las pruebas no usan esperas fijas para el tiempo de timbrado: adelantan el vencimiento en la base de datos y llaman
+al barrido, por eso dan el mismo resultado en cada corrida.

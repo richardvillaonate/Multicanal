@@ -1,0 +1,145 @@
+<header class="page-head">
+  <div>
+    <h1>{{ t.title }}</h1>
+    <p class="muted">{{ t.intro }}</p>
+  </div>
+  <button class="primary" (click)="openCreate()"><app-icon name="plus" [size]="16" /> {{ t.newLabel }}</button>
+</header>
+
+@if (notice(); as n) {
+  <p class="notice" [class.ok]="n.kind === 'ok'" [class.bad]="n.kind === 'bad'">{{ n.text }}</p>
+}
+
+<section class="card list">
+  <div class="toolbar">
+    <label class="search">
+      <app-icon name="search" [size]="16" />
+      <input type="search" placeholder="Buscar por código o nombre" [value]="query()" (input)="onQuery($event)" />
+    </label>
+    <div class="filters" role="group" aria-label="Filtrar">
+      <button class="f" [class.on]="filter() === 'ALL'" (click)="filter.set('ALL')">Todos <b>{{ items().length }}</b></button>
+      <button class="f" [class.on]="filter() === 'ACTIVE'" (click)="filter.set('ACTIVE')">Activos <b>{{ counts().active }}</b></button>
+      <button class="f" [class.on]="filter() === 'INACTIVE'" (click)="filter.set('INACTIVE')">Desactivados <b>{{ counts().inactive }}</b></button>
+    </div>
+  </div>
+
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Código</th>
+          <th>Nombre</th>
+          <th>Estado</th>
+          <th class="num">Agentes</th>
+          <th class="num">Llamadas</th>
+          <th class="num">Números</th>
+          <th class="end">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (i of visible(); track i.id) {
+          <tr [class.inactive]="!i.active">
+            <td><span class="code mono">{{ i.id }}</span></td>
+            <td><b>{{ i.name }}</b></td>
+            <td>
+              @if (i.active) {
+                <span class="badge AVAILABLE">Activo</span>
+              } @else {
+                <span class="badge DISCONNECTED">Desactivado</span>
+              }
+            </td>
+            <td class="num mono">{{ i.usage.agents }}</td>
+            <td class="num mono">{{ i.usage.calls }}</td>
+            <td class="num mono">{{ i.usage.numbers }}</td>
+            <td class="end">
+              <div class="row-actions">
+                <label class="switch" [title]="i.active ? 'Desactivar' : 'Activar'">
+                  <input type="checkbox" [checked]="i.active" (change)="setActive(i, !i.active)" [attr.aria-label]="(i.active ? 'Desactivar ' : 'Activar ') + i.name" />
+                  <span></span>
+                </label>
+                <button class="small" (click)="openEdit(i)" title="Editar"><app-icon name="edit" [size]="14" /></button>
+                <button class="small danger" (click)="askDelete(i)" title="Eliminar"><app-icon name="trash" [size]="14" /></button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="7" class="empty">
+            <app-icon [name]="kind === 'campaigns' ? 'target' : 'tag'" [size]="28" />
+            <p>{{ loading() ? 'Cargando…' : (items().length ? 'Nada coincide con el filtro.' : 'Aún no hay ' + t.title.toLowerCase() + '.') }}</p>
+          </td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card info">
+  <h2>Cómo funciona</h2>
+  <ul>
+    <li><b>Desactivar.</b> {{ t.offEffect }}</li>
+    <li><b>Eliminar.</b> Solo se puede si nunca se usó en una llamada. {{ t.deleteEffect }} Si ya tiene llamadas, desactívalo para conservar el historial.</li>
+    <li><b>Código.</b> No cambia después de crearlo; el nombre sí se puede editar cuando quieras.</li>
+  </ul>
+</section>
+
+<!-- Crear / editar -->
+@if (drawer(); as d) {
+  <div class="backdrop" (click)="closeDrawer()"></div>
+  <aside class="drawer" role="dialog" [attr.aria-label]="d.mode === 'create' ? t.newLabel : 'Editar ' + t.one">
+    <div class="d-head">
+      <div>
+        <h2>{{ d.mode === 'create' ? t.newLabel : 'Editar «' + editing()!.name + '»' }}</h2>
+        <p class="muted">{{ d.mode === 'create' ? 'Define su nombre y su código.' : 'Puedes cambiar el nombre y si está activo.' }}</p>
+      </div>
+      <button class="small ghost" (click)="closeDrawer()" aria-label="Cerrar"><app-icon name="x" /></button>
+    </div>
+
+    <div class="form">
+      <label class="field">Nombre
+        <input type="text" [value]="name()" (input)="onName($event)" [placeholder]="t.namePlaceholder" maxlength="80" />
+      </label>
+      <label class="field">Código
+        <input type="text" [value]="code()" (input)="onCode($event)" [disabled]="d.mode === 'edit'" [placeholder]="t.codePlaceholder" maxlength="39" autocomplete="off" />
+        <small class="help">{{ t.codeHint }}</small>
+      </label>
+      <label class="toggle-row">
+        <span class="switch"><input type="checkbox" [checked]="active()" (change)="onActive($event)" /><span></span></span>
+        <span>
+          <b>{{ active() ? 'Activo' : 'Desactivado' }}</b>
+          <small class="help">{{ t.offEffect }}</small>
+        </span>
+      </label>
+    </div>
+
+    @if (formError()) { <p class="notice bad">{{ formError() }}</p> }
+
+    <div class="d-foot">
+      <button (click)="closeDrawer()">Cancelar</button>
+      <button class="primary" (click)="save()" [disabled]="!canSave">{{ saving() ? 'Guardando…' : (d.mode === 'create' ? 'Crear' : 'Guardar cambios') }}</button>
+    </div>
+  </aside>
+}
+
+<!-- Confirmar eliminación -->
+@if (deleting(); as item) {
+  <div class="backdrop" (click)="deleting.set(null)"></div>
+  <div class="modal" role="alertdialog" [attr.aria-label]="'Eliminar ' + t.one">
+    <h2>¿Eliminar «{{ item.name }}»?</h2>
+    <p>{{ t.deleteEffect }}</p>
+    @if (item.usage.agents || item.usage.numbers) {
+      <p class="warn-box">
+        Hoy lo usan {{ item.usage.agents }} {{ item.usage.agents === 1 ? 'agente' : 'agentes' }} y {{ item.usage.numbers }}
+        {{ item.usage.numbers === 1 ? 'número' : 'números' }} publicados.
+      </p>
+    }
+    @if (deleteError()) { <p class="notice bad">{{ deleteError() }}</p> }
+    <div class="d-foot">
+      <button (click)="deleting.set(null)">Cancelar</button>
+      @if (deleteError()) {
+        <button class="primary" (click)="deactivateInstead()">Desactivar en su lugar</button>
+      } @else {
+        <button class="danger-solid" (click)="confirmDelete()" [disabled]="busy()">{{ busy() ? 'Eliminando…' : 'Eliminar' }}</button>
+      }
+    </div>
+  </div>
+}

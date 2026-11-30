@@ -1,0 +1,336 @@
+<header class="page-head">
+  <div>
+    <h1>Agente IA</h1>
+    <p class="muted">
+      Una agente virtual con voz que atiende llamadas simuladas y responde con la información que le cargues. Corre en tu
+      propio equipo (sin GPU y sin enviar nada a la nube).
+    </p>
+  </div>
+  @if (status(); as s) {
+    <span class="ai-pill" [class.on]="s.ready" [class.warn]="s.serverEnabled && !s.enabled">
+      <span class="dot"></span>
+      {{ !s.serverEnabled ? 'Apagada en el servidor' : s.enabled ? s.name + ' activa' : s.name + ' desactivada' }}
+    </span>
+  }
+</header>
+
+@if (notice(); as n) {
+  <p class="notice" [class.ok]="n.kind === 'ok'" [class.bad]="n.kind === 'bad'">{{ n.text }}</p>
+}
+
+<nav class="tabs" role="tablist">
+  <button role="tab" [class.on]="tab() === 'config'" (click)="tab.set('config')"><app-icon name="sparkles" [size]="16" /> Configuración</button>
+  <button role="tab" [class.on]="tab() === 'knowledge'" (click)="tab.set('knowledge')">
+    <app-icon name="file" [size]="16" /> Conocimiento <span class="count">{{ status()?.documents?.active ?? 0 }}</span>
+  </button>
+  <button role="tab" [class.on]="tab() === 'test'" (click)="tab.set('test')"><app-icon name="send" [size]="16" /> Probar a {{ settings()?.name ?? 'Leia' }}</button>
+</nav>
+
+<!-- ============================================================ CONFIGURACIÓN -->
+@if (tab() === 'config') {
+  @if (status(); as s) {
+    @if (!s.serverEnabled) {
+      <section class="card off-card">
+        <h2>La IA está apagada en el servidor</h2>
+        <p>
+          Mientras no se encienda, no se hace ninguna llamada a los servicios de IA. Para usarla, en el archivo <code>.env</code> pon
+          <code>AI_ENABLED=true</code> y levanta los servicios. La primera vez descargan solos los modelos (varios GB, tarda unos minutos; sigue el avance con <code>docker compose logs -f ollama-init whisper-init</code>):
+        </p>
+        <pre>docker compose --profile ai up -d</pre>
+        <p class="muted">Puedes dejar guardados los ajustes y la base de conocimiento desde ya; no usan los servicios.</p>
+      </section>
+    }
+
+    <div class="two">
+      <section class="card">
+        <div class="card-head">
+          <h2>Servicios</h2>
+          <button class="small" (click)="checkServices()" [disabled]="!s.serverEnabled || checking()">
+            {{ checking() ? 'Comprobando…' : 'Comprobar' }}
+          </button>
+        </div>
+
+        <div class="svc">
+          <div class="svc-head">
+            <b>Texto · Ollama</b>
+            @if (health()?.llm; as h) { <span class="badge" [class.AVAILABLE]="h.ok" [class.NO_ANSWER]="!h.ok">{{ h.ok ? 'Responde' : 'Falla' }}</span> }
+          </div>
+          <p class="mono url">{{ s.urls.ollama }}</p>
+          <p class="muted">Modelo: <b>{{ s.model }}</b></p>
+          @if (health()?.llm; as h) { <p class="msg" [class.bad]="!h.ok">{{ h.message }}</p> }
+          @if (probes().llm; as p) {
+            <p class="msg" [class.bad]="!p.ok">{{ p.message }}{{ p.detail ? ' · ' + p.detail : '' }}</p>
+          }
+          <button class="small" (click)="probeLlm()" [disabled]="!s.serverEnabled || probing() === 'llm'">
+            {{ probing() === 'llm' ? 'Probando…' : 'Probar modelo (llamada real)' }}
+          </button>
+        </div>
+
+        <div class="svc">
+          <div class="svc-head">
+            <b>Voz · Kokoro</b>
+            @if (health()?.tts; as h) { <span class="badge" [class.AVAILABLE]="h.ok" [class.NO_ANSWER]="!h.ok">{{ h.ok ? 'Responde' : 'Falla' }}</span> }
+          </div>
+          <p class="mono url">{{ s.urls.kokoro }}</p>
+          <p class="muted">Voz: <b>{{ s.voice }}</b></p>
+          @if (health()?.tts; as h) { <p class="msg" [class.bad]="!h.ok">{{ h.message }}</p> }
+          @if (probes().tts; as p) {
+            <p class="msg" [class.bad]="!p.ok">{{ p.message }}{{ p.detail ? ' · ' + p.detail : '' }}</p>
+          }
+          <button class="small" (click)="probeTts()" [disabled]="!s.serverEnabled || probing() === 'tts'">
+            <app-icon name="volume" [size]="14" /> {{ probing() === 'tts' ? 'Probando…' : 'Probar voz (llamada real)' }}
+          </button>
+        </div>
+        <div class="svc">
+          <div class="svc-head">
+            <b>Micrófono · Whisper</b>
+            @if (health()?.stt; as h) { <span class="badge" [class.AVAILABLE]="h.ok" [class.NO_ANSWER]="!h.ok">{{ h.ok ? 'Responde' : 'Falla' }}</span> }
+          </div>
+          <p class="mono url">{{ s.urls.whisper }}</p>
+          <p class="muted">Modelo: <b>{{ s.sttModel }}</b> · convierte lo que se dice por el micrófono en texto</p>
+          @if (health()?.stt; as h) { <p class="msg" [class.bad]="!h.ok">{{ h.message }}</p> }
+        </div>
+        <p class="muted note">Las direcciones salen del entorno (<code>OLLAMA_URL</code>, <code>KOKORO_URL</code>, <code>WHISPER_URL</code>) y no se editan aquí.</p>
+      </section>
+
+      <section class="card">
+        <h2>Cómo atiende</h2>
+        <div class="form">
+          <label class="toggle-row">
+            <span class="switch"><input type="checkbox" [checked]="flag('enabled')" (change)="setField('enabled', $event)" /><span></span></span>
+            <span>
+              <b>{{ flag('enabled') ? 'Activada' : 'Desactivada' }}</b>
+              <small class="help">Si está activada, en Monitoreo aparece el botón «Enviar a {{ text('name') }}» en las llamadas que suenan o esperan.</small>
+            </span>
+          </label>
+
+          <div class="row">
+            <label class="field">Nombre
+              <input type="text" [value]="text('name')" (input)="setField('name', $event)" maxlength="40" />
+            </label>
+            <label class="field">Tiempo máximo del modelo (s)
+              <input type="number" min="5" max="600" [value]="text('llmTimeoutS')" (input)="setField('llmTimeoutS', $event)" />
+            </label>
+          </div>
+          <div class="row">
+            <label class="field">Modelo de texto
+              <select [value]="text('model')" (change)="setField('model', $event)">
+                @for (m of choices('models', text('model')); track m) { <option [value]="m" [selected]="m === text('model')">{{ m }}</option> }
+              </select>
+            </label>
+            <label class="field">Voz
+              <select [value]="text('voice')" (change)="setField('voice', $event)">
+                @for (v of choices('voices', text('voice')); track v) { <option [value]="v" [selected]="v === text('voice')">{{ v }}</option> }
+              </select>
+            </label>
+          </div>
+
+          <label class="toggle-row">
+            <span class="switch"><input type="checkbox" [checked]="flag('speak')" (change)="setField('speak', $event)" /><span></span></span>
+            <span>
+              <b>{{ flag('speak') ? 'Responde con voz' : 'Solo texto' }}</b>
+              <small class="help">Con voz, cada respuesta se lee en voz alta con Kokoro (texto → audio).</small>
+            </span>
+          </label>
+
+          <label class="field">Saludo
+            <textarea rows="2" [value]="text('greeting')" (input)="setField('greeting', $event)" maxlength="400"></textarea>
+            <small class="help">Puedes usar <code>{{ '{name}' }}</code>, <code>{{ '{campaign}' }}</code> y <code>{{ '{product}' }}</code>. El saludo sale de esta plantilla, sin gastar al modelo.</small>
+          </label>
+          <label class="field">Instrucciones de tono y comportamiento
+            <textarea rows="3" [value]="text('instructions')" (input)="setField('instructions', $event)" maxlength="2000"></textarea>
+            <small class="help">Se suman a las reglas fijas de Leia (responder solo con lo que sabe, sin inventar cifras).</small>
+          </label>
+          <label class="field">Mensaje de respaldo
+            <textarea rows="2" [value]="text('fallbackText')" (input)="setField('fallbackText', $event)" maxlength="400"></textarea>
+            <small class="help">Lo que dice si el modelo falla, tarda o no hay información sobre lo que preguntan.</small>
+          </label>
+        </div>
+        <div class="foot">
+          <button (click)="discard()" [disabled]="!dirty() || saving()">Descartar</button>
+          <button class="primary" (click)="save()" [disabled]="!dirty() || saving()">{{ saving() ? 'Guardando…' : 'Guardar ajustes' }}</button>
+        </div>
+      </section>
+    </div>
+
+    <section class="card how">
+      <h2>Qué hace y qué no</h2>
+      <ul>
+        <li><b>El modelo redacta; el código calcula las cifras.</b> Los agentes disponibles, la cola y los tiempos los calcula el sistema y se los entrega a Leia como datos. Si el modelo dice un número que no viene de los datos, del conocimiento o de lo que dijo la persona, esa respuesta se descarta y se usa el texto de respaldo.</li>
+        <li><b>Solo responde con lo que le cargaste.</b> Si no hay información, lo dice y ofrece un agente humano.</li>
+        <li><b>Llamadas simuladas.</b> Atiende las llamadas del simulador y las de los llamantes del navegador, que le hablan por el micrófono (se transcribe con Whisper) o por texto. Con un proveedor telefónico real todavía no hay audio de ida y vuelta.</li>
+        <li><b>Un modelo a la vez.</b> En CPU, las peticiones se atienden de una en una; si se acumulan, las que no caben reciben el texto de respaldo.</li>
+      </ul>
+    </section>
+  } @else {
+    <p class="muted">Cargando…</p>
+  }
+}
+
+<!-- ============================================================ CONOCIMIENTO -->
+@if (tab() === 'knowledge') {
+  <section class="card list">
+    <div class="toolbar">
+      <label class="search">
+        <app-icon name="search" [size]="16" />
+        <input type="search" placeholder="Buscar documento" [value]="query()" (input)="onQuery($event)" />
+      </label>
+      <button class="primary" (click)="openCreate()"><app-icon name="plus" [size]="16" /> Nuevo documento</button>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Documento</th>
+            <th>Se usa en</th>
+            <th class="num">Tamaño</th>
+            <th>Estado</th>
+            <th class="end">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (d of visibleDocs(); track d.id) {
+            <tr [class.inactive]="!d.active">
+              <td>
+                <b>{{ d.title }}</b>
+                @if (d.sourceName) { <div class="sub"><app-icon name="file" [size]="12" /> {{ d.sourceName }}</div> }
+              </td>
+              <td>{{ d.campaignName ?? 'Todas las campañas' }}</td>
+              <td class="num mono">{{ d.chars.toLocaleString('es') }} car. · {{ d.chunks }} {{ d.chunks === 1 ? 'fragmento' : 'fragmentos' }}</td>
+              <td>@if (d.active) { <span class="badge AVAILABLE">Se usa</span> } @else { <span class="badge DISCONNECTED">Pausado</span> }</td>
+              <td class="end">
+                <div class="row-actions">
+                  <label class="switch" [title]="d.active ? 'Dejar de usarlo' : 'Usarlo'">
+                    <input type="checkbox" [checked]="d.active" (change)="setDocActive(d, !d.active)" [attr.aria-label]="(d.active ? 'Pausar ' : 'Usar ') + d.title" />
+                    <span></span>
+                  </label>
+                  <button class="small" (click)="openEdit(d)" title="Editar"><app-icon name="edit" [size]="14" /></button>
+                  <button class="small danger" (click)="deleting.set(d)" title="Eliminar"><app-icon name="trash" [size]="14" /></button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="5" class="empty">
+              <app-icon name="file" [size]="28" />
+              <p>{{ docs().length ? 'Ningún documento coincide.' : 'Todavía no hay documentos.' }}</p>
+              <p class="muted">Carga textos (precios, coberturas, preguntas frecuentes…) y Leia responderá con esa información.</p>
+            </td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <p class="muted note">
+    Los textos se parten en fragmentos y Leia busca los más parecidos a lo que pregunta la persona (búsqueda de texto completo
+    en español, sin importar acentos). Un documento puede ser de una campaña o de todas.
+  </p>
+}
+
+<!-- ============================================================ PROBAR -->
+@if (tab() === 'test') {
+  <section class="card">
+    <h2>Pregúntale algo</h2>
+    <p class="muted">Prueba cómo responde con tu base de conocimiento, sin necesidad de una llamada.</p>
+    <form class="ask" (submit)="$event.preventDefault(); ask()">
+      <select [value]="testCampaign()" (change)="onTestCampaign($event)" aria-label="Campaña">
+        <option value="">Cualquier campaña</option>
+        @for (c of campaigns(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+      </select>
+      <input type="text" [value]="testText()" (input)="onTestText($event)" placeholder="Lo que preguntaría una persona…" maxlength="500" />
+      <button class="primary" type="submit" [disabled]="!testText().trim() || asking() || !status()?.serverEnabled">
+        <app-icon name="send" [size]="16" /> {{ asking() ? 'Pensando…' : 'Preguntar' }}
+      </button>
+    </form>
+    @if (status() && !status()!.serverEnabled) {
+      <p class="msg bad">La IA está apagada en el servidor (<code>AI_ENABLED</code>).</p>
+    }
+
+    @for (t of turns(); track $index) {
+      <div class="turn">
+        <p class="q">{{ t.question }}</p>
+        @if (t.pending) {
+          <p class="a muted">{{ settings()?.name ?? 'Leia' }} está pensando… (en CPU puede tardar unos segundos)</p>
+        } @else if (t.error) {
+          <p class="a bad">{{ t.error }}</p>
+        } @else if (t.reply; as r) {
+          <div class="a">
+            <p>{{ r.text }}</p>
+            <div class="meta">
+              <span class="badge" [class.AVAILABLE]="r.source === 'llm'" [class.QUEUED]="r.source === 'fallback'">{{ sourceLabel(r.source) }}</span>
+              <span class="muted">{{ (r.latencyMs / 1000).toFixed(1) }} s</span>
+              @for (src of r.sources; track src) { <span class="chip">{{ src }}</span> }
+              <button class="small" (click)="play('t' + $index, r.text)"><app-icon name="volume" [size]="13" /> {{ playing() === 't' + $index ? 'Reproduciendo…' : 'Escuchar' }}</button>
+            </div>
+            @if (r.reason) { <p class="reason">Se usó el respaldo porque: {{ r.reason }}</p> }
+            @if (t.facts; as f) {
+              <details>
+                <summary>Datos que calculó el sistema</summary>
+                <p class="mono">Agentes disponibles: {{ f.agentsAvailable }} · ocupados: {{ f.agentsBusy }} · en cola: {{ f.callsWaiting }} · hora: {{ f.time }}</p>
+              </details>
+            }
+          </div>
+        }
+      </div>
+    }
+  </section>
+}
+
+<!-- ============================================================ DOCUMENTO -->
+@if (drawer(); as d) {
+  <div class="backdrop" (click)="closeDrawer()"></div>
+  <aside class="drawer" role="dialog" [attr.aria-label]="d.mode === 'create' ? 'Nuevo documento' : 'Editar documento'">
+    <div class="d-head">
+      <div>
+        <h2>{{ d.mode === 'create' ? 'Nuevo documento' : 'Editar documento' }}</h2>
+        <p class="muted">Pega el texto o carga un archivo .txt, .md o .csv.</p>
+      </div>
+      <button class="small ghost" (click)="closeDrawer()" aria-label="Cerrar"><app-icon name="x" /></button>
+    </div>
+
+    <div class="form">
+      <label class="field">Título
+        <input type="text" [value]="docTitle()" (input)="onDocTitle($event)" maxlength="120" placeholder="Ej. Coberturas del seguro de auto" />
+      </label>
+      <label class="field">Se usa en
+        <select [value]="docCampaign()" (change)="onDocCampaign($event)">
+          <option value="" [selected]="!docCampaign()">Todas las campañas</option>
+          @for (c of campaigns(); track c.id) { <option [value]="c.id" [selected]="c.id === docCampaign()">{{ c.name }}</option> }
+        </select>
+      </label>
+
+      <label class="file">
+        <app-icon name="upload" [size]="16" /> Cargar un archivo
+        <input type="file" accept=".txt,.md,.csv,text/plain,text/markdown,text/csv" (change)="onFile($event)" />
+      </label>
+      @if (docSource()) { <p class="muted"><app-icon name="file" [size]="13" /> {{ docSource() }}</p> }
+
+      <label class="field">Contenido
+        <textarea rows="14" [value]="docContent()" (input)="onDocContent($event)" placeholder="Escribe o pega aquí la información…"></textarea>
+        <small class="help" [class.bad]="docContent().length > maxContent">{{ docContent().length.toLocaleString('es') }} / {{ maxContent.toLocaleString('es') }} caracteres</small>
+      </label>
+
+      <label class="toggle-row">
+        <span class="switch"><input type="checkbox" [checked]="docActive()" (change)="onDocActive($event)" /><span></span></span>
+        <span><b>{{ docActive() ? 'Se usa en las respuestas' : 'Pausado' }}</b></span>
+      </label>
+    </div>
+
+    @if (docError()) { <p class="notice bad">{{ docError() }}</p> }
+    <div class="d-foot">
+      <button (click)="closeDrawer()">Cancelar</button>
+      <button class="primary" (click)="saveDoc()" [disabled]="!canSaveDoc">{{ docSaving() ? 'Guardando…' : 'Guardar' }}</button>
+    </div>
+  </aside>
+}
+
+@if (deleting(); as d) {
+  <div class="backdrop" (click)="deleting.set(null)"></div>
+  <div class="modal" role="alertdialog" aria-label="Eliminar documento">
+    <h2>¿Eliminar «{{ d.title }}»?</h2>
+    <p>Leia dejará de usar esta información. No se puede deshacer.</p>
+    <div class="d-foot">
+      <button (click)="deleting.set(null)">Cancelar</button>
+      <button class="danger-solid" (click)="confirmDelete()">Eliminar</button>
+    </div>
+  </div>
+}

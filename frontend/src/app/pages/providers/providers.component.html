@@ -1,0 +1,269 @@
+<header class="page-head">
+  <div>
+    <h1>Proveedores telefónicos</h1>
+    <p class="muted">
+      Crea, edita y activa los proveedores con los que Multicanal recibe y conecta las llamadas. El cambio de proveedor
+      surte efecto al instante, sin reiniciar.
+    </p>
+  </div>
+  <button class="primary" (click)="openCreate()"><app-icon name="plus" [size]="16" /> Nuevo proveedor</button>
+</header>
+
+@if (notice(); as n) {
+  <p class="notice" [class.ok]="n.kind === 'ok'" [class.bad]="n.kind === 'bad'">{{ n.text }}</p>
+}
+
+<!-- Estado actual -->
+@if (active(); as a) {
+  <section class="current">
+    <div class="cur-main">
+      <span class="cur-tag"><app-icon name="zap" [size]="14" /> Proveedor activo</span>
+      <h2>{{ a.name }}</h2>
+      <p>{{ a.typeLabel }} · <span class="mono">{{ a.slug }}</span></p>
+    </div>
+    <div class="cur-facts">
+      <div [class.warn]="!a.ready">
+        <span>Configuración</span>
+        <strong>{{ a.ready ? 'Completa' : 'Incompleta' }}</strong>
+      </div>
+      <div [class.warn]="callsInProgress > 0">
+        <span>Llamadas en curso</span>
+        <strong>{{ callsInProgress }}</strong>
+      </div>
+      <div [class.warn]="a.requiresAgentPhone && (status()?.agentsWithoutPhone ?? 0) > 0">
+        <span>Agentes sin teléfono</span>
+        <strong>{{ a.requiresAgentPhone ? (status()?.agentsWithoutPhone ?? 0) : 'No aplica' }}</strong>
+      </div>
+    </div>
+  </section>
+}
+
+<!-- Proveedores -->
+<section class="grid">
+  @for (p of providers(); track p.id) {
+    <article class="card prov" [class.is-active]="p.active">
+      <div class="p-head">
+        <div>
+          <h2>{{ p.name }}</h2>
+          <p class="muted">{{ p.typeLabel }}</p>
+        </div>
+        @if (p.active) {
+          <span class="badge AVAILABLE">Activo</span>
+        } @else {
+          <span class="badge DISCONNECTED">Inactivo</span>
+        }
+      </div>
+
+      @if (p.ready) {
+        <p class="state ok"><app-icon name="check" [size]="15" /> Configuración completa</p>
+      } @else {
+        <p class="state warn">
+          <app-icon name="alert" [size]="15" />
+          {{ p.missing.length ? 'Falta: ' + p.missing.join(', ') : p.problems.join(' ') }}
+        </p>
+      }
+
+      <dl class="facts">
+        <div><dt>Identificador</dt><dd class="mono">{{ p.slug }}</dd></div>
+        @for (f of fieldsFor(p); track f.key) {
+          <div>
+            <dt>{{ f.label }}</dt>
+            <dd class="mono">
+              {{ valueText(p, f) }}
+            </dd>
+          </div>
+        }
+      </dl>
+
+      @if (p.webhooks.length) {
+        <div class="hooks">
+          <span class="h-title">URLs para el panel del proveedor</span>
+          @for (url of p.webhooks; track url) {
+            <div class="hook">
+              <code>{{ url }}</code>
+              <button class="small ghost" (click)="copy(url)" title="Copiar"><app-icon name="copy" [size]="14" /></button>
+            </div>
+          }
+        </div>
+      }
+
+      @if (testResults()[p.id]; as r) {
+        <p class="test" [class.ok]="r.ok" [class.bad]="!r.ok">
+          <app-icon [name]="r.ok ? 'shield' : 'alert'" [size]="15" /> {{ r.message }}
+        </p>
+      }
+
+      <div class="p-actions">
+        @if (!p.active) {
+          <button class="primary" (click)="askActivate(p)" [disabled]="!p.ready" [title]="p.ready ? '' : 'Completa la configuración para poder activarlo'">
+            Activar
+          </button>
+        }
+        <button (click)="openEdit(p)" [disabled]="p.type === 'simulated'"><app-icon name="edit" [size]="15" /> Editar</button>
+        <button (click)="test(p)" [disabled]="testing() === p.id">
+          <app-icon name="shield" [size]="15" /> {{ testing() === p.id ? 'Probando…' : 'Probar conexión' }}
+        </button>
+        @if (!p.active && !p.system) {
+          <button class="danger" (click)="askDelete(p)" title="Eliminar"><app-icon name="trash" [size]="15" /></button>
+        }
+      </div>
+    </article>
+  } @empty {
+    <p class="muted">{{ loading() ? 'Cargando…' : 'No hay proveedores.' }}</p>
+  }
+</section>
+
+<!-- Historial -->
+<section class="card history">
+  <h2>Historial de cambios</h2>
+  <ul>
+    @for (c of changes(); track c.id) {
+      <li>
+        <span class="when mono">{{ time(c.at) }}</span>
+        <span>{{ describe(c) }}</span>
+      </li>
+    } @empty {
+      <li class="muted">Sin cambios todavía.</li>
+    }
+  </ul>
+  <p class="muted note">Se registra qué se cambió y cuándo; nunca los valores de las credenciales.</p>
+</section>
+
+<!-- Crear / editar -->
+@if (drawer(); as d) {
+  <div class="backdrop" (click)="closeDrawer()"></div>
+  <aside class="drawer" role="dialog" [attr.aria-label]="d.mode === 'create' ? 'Nuevo proveedor' : 'Editar proveedor'">
+    <div class="d-head">
+      <div>
+        <h2>{{ d.mode === 'create' ? 'Nuevo proveedor' : 'Editar «' + editing()!.name + '»' }}</h2>
+        <p class="muted">{{ d.mode === 'create' ? 'Elige el tipo y completa sus datos.' : currentType()?.label }}</p>
+      </div>
+      <button class="small ghost" (click)="closeDrawer()" aria-label="Cerrar"><app-icon name="x" /></button>
+    </div>
+
+    @if (d.mode === 'create') {
+      <div class="types">
+        @for (t of types(); track t.type) {
+          <button type="button" class="type" [class.on]="typeKey() === t.type" (click)="pickType(t)">
+            <b>{{ t.label }}</b>
+            <span>{{ t.description }}</span>
+          </button>
+        }
+      </div>
+    }
+
+    @if (currentType(); as t) {
+      <div class="form">
+        <label class="field">Nombre
+          <input type="text" [value]="name()" (input)="onName($event)" maxlength="80" placeholder="Ej. Twilio producción" />
+        </label>
+        <label class="field">Identificador
+          <input type="text" [value]="slug()" (input)="onSlug($event)" [disabled]="d.mode === 'edit'" maxlength="40" placeholder="twilio-produccion" />
+          <small class="help">
+            Forma parte de la URL de sus webhooks.
+            {{ d.mode === 'edit' ? 'No se puede cambiar: las URLs ya configuradas en el proveedor dejarían de funcionar.' : 'No se podrá cambiar después.' }}
+          </small>
+        </label>
+
+        @for (f of basicFields(); track f.key) {
+          <label class="field">
+            <span>{{ f.label }}@if (f.required) { <span class="req">*</span> }</span>
+            <input
+              [type]="f.secret ? 'password' : 'text'"
+              [value]="fieldValue(f)"
+              (input)="onField(f, $event)"
+              [placeholder]="f.secret ? secretPlaceholder(f) : (f.placeholder ?? '')"
+              autocomplete="off"
+            />
+            @if (f.help) { <small class="help">{{ f.help }}</small> }
+          </label>
+        }
+
+        @if (advancedFields().length) {
+          <button type="button" class="small ghost adv" (click)="showAdvanced.set(!showAdvanced())">
+            {{ showAdvanced() ? 'Ocultar' : 'Mostrar' }} opciones avanzadas
+          </button>
+          @if (showAdvanced()) {
+            @for (f of advancedFields(); track f.key) {
+              <label class="field">
+                {{ f.label }}
+                <input type="text" [value]="fieldValue(f)" (input)="onField(f, $event)" [placeholder]="f.default ?? ''" autocomplete="off" />
+                @if (f.help) { <small class="help">{{ f.help }}</small> }
+              </label>
+            }
+          }
+        }
+
+        @if (t.fields.length === 0) {
+          <p class="muted">Este tipo no necesita credenciales.</p>
+        }
+        @if (t.requiresAgentPhone) {
+          <p class="hint"><app-icon name="alert" [size]="15" /> Con este proveedor cada agente necesita un teléfono (se carga en Agentes) para poder conectarle la llamada.</p>
+        }
+      </div>
+    }
+
+    @if (formError()) { <p class="notice bad">{{ formError() }}</p> }
+
+    <div class="d-foot">
+      <button (click)="closeDrawer()">Cancelar</button>
+      <button class="primary" (click)="save()" [disabled]="!canSave">{{ saving() ? 'Guardando…' : (d.mode === 'create' ? 'Crear proveedor' : 'Guardar cambios') }}</button>
+    </div>
+  </aside>
+}
+
+<!-- Confirmar activación -->
+@if (activating(); as p) {
+  <div class="backdrop" (click)="activating.set(null)"></div>
+  <div class="modal" role="alertdialog" aria-label="Activar proveedor">
+    <h2>¿Activar «{{ p.name }}»?</h2>
+    <p>
+      @if (active(); as cur) {
+        «{{ cur.name }}» dejará de recibir y conectar llamadas, y «{{ p.name }}» pasará a hacerlo.
+      }
+      El cambio es inmediato, no hace falta reiniciar.
+    </p>
+
+    @if (callsInProgress > 0) {
+      <div class="warn-box bad">
+        <b>Hay {{ callsInProgress }} {{ callsInProgress === 1 ? 'llamada en curso' : 'llamadas en curso' }}.</b>
+        Una llamada que empezó con el proveedor actual no se podrá conectar ni cortar con el nuevo, y quedará colgada
+        hasta que el agente pulse «Terminar». Conviene cambiar con 0.
+        <label class="check"><input type="checkbox" [checked]="confirmForce()" (change)="toggleForce($event)" /> Entiendo, cambiar de todos modos</label>
+      </div>
+    } @else {
+      <div class="warn-box ok"><app-icon name="check" [size]="15" /> No hay llamadas en curso.</div>
+    }
+    @if (agentsWithoutPhone > 0) {
+      <div class="warn-box warn">
+        <b>{{ agentsWithoutPhone }} {{ agentsWithoutPhone === 1 ? 'agente no tiene' : 'agentes no tienen' }} teléfono.</b>
+        Si uno de ellos gana una llamada no se le podrá conectar. Cárgalo en la sección Agentes.
+      </div>
+    }
+    @if (p.webhooks.length) {
+      <div class="warn-box info">
+        <b>Después de activar:</b> en el panel de {{ p.typeLabel }} apunta tus números a estas URLs.
+        @for (url of p.webhooks; track url) { <code>{{ url }}</code> }
+      </div>
+    }
+    @if (activateError()) { <p class="notice bad">{{ activateError() }}</p> }
+
+    <div class="d-foot">
+      <button (click)="activating.set(null)">Cancelar</button>
+      <button class="primary" (click)="confirmActivate()" [disabled]="!canConfirmActivation">{{ busy() ? 'Activando…' : 'Activar ahora' }}</button>
+    </div>
+  </div>
+}
+
+<!-- Confirmar eliminación -->
+@if (deleting(); as p) {
+  <div class="backdrop" (click)="deleting.set(null)"></div>
+  <div class="modal" role="alertdialog" aria-label="Eliminar proveedor">
+    <h2>¿Eliminar «{{ p.name }}»?</h2>
+    <p>Se borra su configuración y sus credenciales. Esta acción no se puede deshacer.</p>
+    <div class="d-foot">
+      <button (click)="deleting.set(null)">Cancelar</button>
+      <button class="danger-solid" (click)="confirmDelete()" [disabled]="busy()">{{ busy() ? 'Eliminando…' : 'Eliminar' }}</button>
+    </div>
+  </div>
+}

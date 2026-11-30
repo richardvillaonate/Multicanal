@@ -1,0 +1,63 @@
+<div class="backdrop" (click)="closed.emit()"></div>
+<section class="panel" role="dialog" [attr.aria-label]="'Llamada con ' + name()">
+  <header class="head">
+    <div class="who">
+      <span class="avatar"><app-icon name="sparkles" [size]="20" /></span>
+      <div>
+        <h2>{{ name() }} <small>agente IA</small></h2>
+        <p class="muted">{{ call().from }} · {{ call().campaignName }} · {{ call().product }}</p>
+      </div>
+    </div>
+    <div class="head-actions">
+      @if (speak()) {
+        <button class="small" (click)="toggleMute()" [attr.aria-pressed]="muted()" [title]="muted() ? 'Activar la voz' : 'Silenciar la voz'">
+          <app-icon name="volume" [size]="14" /> {{ muted() ? 'Voz apagada' : 'Voz activa' }}
+        </button>
+      }
+      <button class="small ghost" (click)="closed.emit()" aria-label="Cerrar (la llamada sigue)"><app-icon name="x" /></button>
+    </div>
+  </header>
+
+  @if (ended()) { <p class="banner">{{ movedOn() ? 'La llamada pasó a los agentes: ya no está con ' + name() + '.' : 'La llamada terminó.' }}</p> }
+
+  <div class="chat" aria-live="polite">
+    @if (loading()) { <p class="muted center">Conectando con {{ name() }}…</p> }
+    @for (m of messages(); track m.id) {
+      <div class="bubble" [class.agent]="m.role === 'agent'" [class.caller]="m.role === 'caller'">
+        <span class="who-label">{{ m.role === 'agent' ? name() : 'Prospecto' }}</span>
+        <p>{{ m.text }}</p>
+        @if (m.role === 'agent') {
+          <div class="meta">
+            @if (m.source === 'fallback') { <span class="badge QUEUED" [title]="m.detail.reason ?? ''">Respaldo</span> }
+            @if (m.detail.latencyMs) { <span class="muted">{{ (m.detail.latencyMs / 1000).toFixed(1) }} s</span> }
+            @for (s of m.detail.sources ?? []; track s) { <span class="chip">{{ s }}</span> }
+            @if (speak()) {
+              <button class="small" (click)="play(m)"><app-icon name="volume" [size]="12" /> {{ playing() === m.id ? 'Sonando…' : 'Escuchar' }}</button>
+            }
+          </div>
+        }
+      </div>
+    }
+    @if (thinking()) { <div class="bubble agent"><span class="who-label">{{ name() }}</span><p class="muted">Pensando… (en CPU puede tardar unos segundos)</p></div> }
+  </div>
+
+  @if (voiceError()) { <p class="notice warn">{{ voiceError() }}</p> }
+  @if (error()) { <p class="notice bad">{{ error() }}</p> }
+
+  @if (facts(); as f) {
+    <p class="facts mono" title="Datos que calculó el sistema y que se le entregan a la agente">
+      Agentes libres {{ f.agentsAvailable }} · ocupados {{ f.agentsBusy }} · en espera {{ f.callsWaiting }}
+    </p>
+  }
+
+  <div class="mic-row">
+    <app-mic-button [busy]="thinking()" [disabled]="ended() || loading() || playing() !== null" idleLabel="Habla por el micrófono como si fueras el prospecto" (recorded)="onRecorded($event)" />
+  </div>
+
+  <form class="compose" (submit)="$event.preventDefault(); say()">
+    <input type="text" [value]="text()" (input)="onText($event)" placeholder="Lo que dice el prospecto…" maxlength="500" [disabled]="ended() || loading()" aria-label="Lo que dice el prospecto" />
+    <button class="primary" type="submit" [disabled]="!canSend()"><app-icon name="send" [size]="16" /> Decir</button>
+ <button type="button" (click)="transfer()" [disabled]="ended() || loading() || thinking()" title="Vuelve a sonar a los agentes elegibles"><app-icon name="users" [size]="16" /> Pasar a un agente</button>
+    <button type="button" class="danger" (click)="hangup()" [disabled]="ended() || loading()">Terminar llamada</button>
+  </form>
+</section>

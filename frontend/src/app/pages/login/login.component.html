@@ -1,0 +1,51 @@
+<div class="page">
+  <section class="brand">
+    <img class="logo" src="logo.webp" alt="Multicanal" />
+    <div class="pitch">
+      <h2>{{ role === 'admin' ? 'Controla la distribución de llamadas, en vivo.' : role === 'caller' ? 'Llama y habla, directo desde tu navegador.' : 'Cada llamada, al agente indicado, al instante.' }}</h2>
+      <p>
+        {{ role === 'admin'
+          ? 'Monitorea indicadores, administra agentes y comprueba la salud del sistema desde un solo panel.'
+          : role === 'caller'
+            ? 'Marca una llamada, habla con el micrófono y conversa con un agente o con la agente IA.'
+            : 'Recibe llamadas en tiempo real y sé el primero en tomarlas: la asignación es siempre a un solo agente.' }}
+      </p>
+    </div>
+    <span class="foot">Multicanal · Ecomfy</span>
+  </section>
+
+  <section class="panel">
+    <form (submit)="submit($event)">
+      <span class="eyebrow">{{ role === 'admin' ? 'Administración' : role === 'caller' ? 'Llamantes' : 'Agentes' }}</span>
+      <h1>{{ role === 'admin' ? 'Acceso de administrador' : role === 'caller' ? 'Acceso de llamantes' : 'Acceso de agentes' }}</h1>
+      <p class="muted">{{ role === 'admin' ? 'Ingresa con tu usuario de administración.' : 'Ingresa con el usuario y la contraseña que te dieron.' }}</p>
+
+      @if (info()) { <p class="info">{{ info() }}</p> }
+
+      <label class="field">Usuario
+        <input type="text" name="username" autocomplete="username" autofocus
+               [value]="username()" (input)="onUsername($event)" />
+      </label>
+      <label class="field">Contraseña
+        <input type="password" name="password" autocomplete="current-password"
+               [value]="password()" (input)="onPassword($event)" />
+      </label>
+
+      @if (error()) { <p class="error">{{ error() }}</p> }
+
+      <button class="primary" type="submit" [disabled]="loading() || !username().trim() || !password()">
+        {{ loading() ? 'Ingresando…' : 'Ingresar' }}
+      </button>
+
+      <p class="other">
+        @if (role === 'admin') {
+          ¿Eres agente? <a routerLink="/agente/login">Ingresa aquí</a> · ¿Vas a llamar? <a routerLink="/llamante/login">Ingresa aquí</a>
+        } @else if (role === 'caller') {
+          ¿Eres agente? <a routerLink="/agente/login">Ingresa aquí</a> · ¿Administrador? <a routerLink="/admin/login">Ingresa aquí</a>
+        } @else {
+          ¿Eres administrador? <a routerLink="/admin/login">Ingresa aquí</a> · ¿Vas a llamar? <a routerLink="/llamante/login">Ingresa aquí</a>
+        }
+      </p>
+    </form>
+  </section>
+</div>

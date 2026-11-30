@@ -1,0 +1,128 @@
+<audio #remote autoplay></audio>
+
+<header class="bar">
+  <img src="logo.webp" alt="Multicanal" />
+  <span class="tag">Llamadas</span>
+  @if (me(); as m) {
+    <div class="me">
+      <span class="avatar">{{ m.name.charAt(0) }}</span>
+      <div class="who"><b>{{ m.name }}</b><small>{{ m.phone }}</small></div>
+      <span class="live" [class.on]="connected()">{{ connected() ? 'En línea' : 'Sin conexión…' }}</span>
+      <button class="out" (click)="logout()" title="Cerrar sesión"><app-icon name="logout" [size]="16" /></button>
+    </div>
+  }
+</header>
+
+<div class="content">
+  @if (!open()) {
+    <section class="card dial">
+      <h1>Hacer una llamada</h1>
+      <p class="muted">Elige para qué es la llamada. Se usa tu micrófono: el navegador te pedirá permiso.</p>
+
+      @if (lastEnd()) { <p class="notice info">{{ lastEnd() }}</p> }
+      @if (error()) { <p class="notice bad">{{ error() }}</p> }
+
+      <div class="row">
+        <label class="field">Campaña
+          <select [value]="campaign()" (change)="field(campaign.set.bind(campaign), $event)">
+            @for (c of catalog().campaigns; track c.id) { <option [value]="c.id" [selected]="c.id === campaign()">{{ c.name }}</option> }
+          </select>
+        </label>
+        <label class="field">Producto
+          <select [value]="product()" (change)="field(product.set.bind(product), $event)">
+            @for (p of catalog().products; track p.id) { <option [value]="p.id" [selected]="p.id === product()">{{ p.name }}</option> }
+          </select>
+        </label>
+      </div>
+
+      <div class="buttons">
+        <button class="primary big" (click)="place(false)" [disabled]="placing() || !campaign() || !product()">
+          <app-icon name="phone" [size]="18" /> Llamar a un agente
+        </button>
+        <button class="ai big" (click)="place(true)" [disabled]="placing() || !campaign() || !product() || !ai()?.ready"
+                [title]="ai()?.ready ? '' : aiName() + ' no está disponible: pide al administrador que la active'">
+          <app-icon name="sparkles" [size]="18" /> Llamar a {{ aiName() }}
+        </button>
+      </div>
+      @if (ai() && !ai()!.ready) { <p class="muted hint">{{ aiName() }} (agente IA) no está activada en este momento.</p> }
+    </section>
+  } @else if (call(); as c) {
+    <section class="card live-call">
+      <div class="c-top">
+        <span class="c-tag" [class.ai]="c.status === 'WITH_AI'">
+          <app-icon [name]="c.status === 'WITH_AI' ? 'sparkles' : 'phone'" [size]="15" />
+          {{ c.status === 'ASSIGNED' ? 'En llamada con ' + c.winnerName : c.status === 'WITH_AI' ? 'En llamada con ' + aiName() : 'Llamando…' }}
+        </span>
+        <span class="timer mono">{{ elapsed(c) }}</span>
+      </div>
+      <p class="c-meta">{{ c.campaignName }} · {{ c.product }}</p>
+
+      @if (c.status === 'RECEIVED' || c.status === 'QUEUED' || c.status === 'RINGING') {
+        <div class="ringing">
+          <span class="pulse"><app-icon name="phone" [size]="26" /></span>
+          <p class="big-text">
+            @if (fromAi()) { Te estamos comunicando con un agente.<br /> }
+            {{ c.status === 'QUEUED' ? 'Todos los agentes están ocupados. Te atenderán en cuanto uno se libere…' : 'Esperando que un agente conteste…' }}
+          </p>
+          @if (fromAi() && messages().length) {
+            <p class="handoff">El agente podrá ver lo que hablaste con {{ aiName() }}.</p>
+          }
+        </div>
+        @if (fromAi() && messages().length) {
+          <div class="chat past" aria-label="Lo que hablaste con la agente IA">
+            @for (m of messages(); track m.id) {
+              <div class="bubble" [class.agent]="m.role === 'agent'" [class.me]="m.role === 'caller'">
+                <span class="who-label">{{ m.role === 'agent' ? aiName() : 'Tú' }}</span>
+                <p>{{ m.text }}</p>
+              </div>
+            }
+          </div>
+        }
+      }
+
+      @if (c.status === 'ASSIGNED') {
+        @if (rtc(); as r) {
+          <div class="voice" [class.ok]="r.state() === 'connected'" [class.bad]="r.state() === 'failed'">
+            <div class="meter" aria-hidden="true"><span [style.width.%]="r.remoteLevel() * 100"></span></div>
+            <p><b>{{ stateText(r) }}</b></p>
+            @if (!r.micOn()) { <p class="small-note">{{ r.error() || 'Sin micrófono: solo podrás escuchar.' }}</p> }
+            @else if (r.error()) { <p class="small-note">{{ r.error() }}</p> }
+            <button class="mute" [class.on]="r.muted()" (click)="toggleMute()" [disabled]="!r.micOn()">
+              <app-icon [name]="r.muted() ? 'mic-off' : 'mic'" [size]="18" /> {{ r.muted() ? 'Micrófono apagado' : 'Micrófono encendido' }}
+            </button>
+          </div>
+        }
+      }
+
+      @if (c.status === 'WITH_AI') {
+        <div class="chat" aria-live="polite">
+          @for (m of messages(); track m.id) {
+            <div class="bubble" [class.agent]="m.role === 'agent'" [class.me]="m.role === 'caller'">
+              <span class="who-label">{{ m.role === 'agent' ? aiName() : 'Tú' }}</span>
+              <p>{{ m.text }}</p>
+              @if (m.role === 'agent' && ai()?.speak) {
+                <button class="small" (click)="replay(m)"><app-icon name="volume" [size]="12" /> Escuchar</button>
+              }
+            </div>
+          }
+          @if (thinking()) { <div class="bubble agent"><span class="who-label">{{ aiName() }}</span><p class="muted">Pensando… puede tardar unos segundos.</p></div> }
+        </div>
+        @if (speaking()) { <p class="speaking"><app-icon name="volume" [size]="14" /> {{ aiName() }} está hablando… <button class="small" (click)="stopSpeaking()">Callar</button></p> }
+        @if (voiceNote()) { <p class="notice warn">{{ voiceNote() }}</p> }
+        <button class="human" (click)="transfer()" [disabled]="thinking()">
+          <app-icon name="users" [size]="16" /> Hablar con un agente
+        </button>
+        <div class="talk">
+          <app-mic-button [busy]="thinking()" [disabled]="speaking()" (recorded)="onRecorded($event)" />
+          <form class="typed" (submit)="$event.preventDefault(); say()">
+            <input type="text" [value]="text()" (input)="onText($event)" placeholder="…o escribe aquí" maxlength="500" [disabled]="!canTalk()" />
+            <button type="submit" class="small" [disabled]="!text().trim() || !canTalk()"><app-icon name="send" [size]="14" /></button>
+          </form>
+        </div>
+      }
+
+      @if (error()) { <p class="notice bad">{{ error() }}</p> }
+      <button class="danger-solid hang" (click)="hangup()"><app-icon name="phone-off" [size]="18" /> Colgar</button>
+    </section>
+  }
+</div>

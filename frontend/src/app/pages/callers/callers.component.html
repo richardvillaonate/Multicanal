@@ -1,0 +1,103 @@
+<header class="page-head">
+  <div>
+    <h1>Llamantes</h1>
+    <p class="muted">
+      Personas que marcan llamadas desde el navegador y hablan con el micrófono, con un agente o con la agente IA.
+      Entran por <code>/llamante/login</code>.
+    </p>
+  </div>
+  <button class="primary" (click)="openCreate()"><app-icon name="plus" [size]="16" /> Nuevo llamante</button>
+</header>
+
+@if (notice(); as n) { <p class="notice" [class.ok]="n.kind === 'ok'" [class.bad]="n.kind === 'bad'">{{ n.text }}</p> }
+
+<section class="card">
+  <div class="toolbar">
+    <label class="search">
+      <app-icon name="search" [size]="16" />
+      <input type="search" placeholder="Buscar por nombre, usuario o teléfono" [value]="query()" (input)="onQuery($event)" />
+    </label>
+    <span class="muted">{{ callers().length }} {{ callers().length === 1 ? 'llamante' : 'llamantes' }}</span>
+  </div>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr><th>Llamante</th><th>Usuario</th><th>Teléfono de origen</th><th class="num">Llamadas</th><th>Estado</th><th class="end">Acciones</th></tr>
+      </thead>
+      <tbody>
+        @for (c of visible(); track c.id) {
+          <tr [class.inactive]="!c.active">
+            <td><b>{{ c.name }}</b></td>
+            <td class="mono">{{ c.username }}</td>
+            <td class="mono">{{ c.phone ?? 'se genera solo' }}</td>
+            <td class="num mono">{{ c.calls }}</td>
+            <td>
+              @if (c.currentCallId) { <span class="badge BUSY">En llamada</span> }
+              @else if (c.active) { <span class="badge AVAILABLE">Activo</span> }
+              @else { <span class="badge DISCONNECTED">Desactivado</span> }
+            </td>
+            <td class="end">
+              <div class="row-actions">
+                <label class="switch" [title]="c.active ? 'Desactivar' : 'Activar'">
+                  <input type="checkbox" [checked]="c.active" (change)="toggle(c)" [attr.aria-label]="(c.active ? 'Desactivar ' : 'Activar ') + c.name" /><span></span>
+                </label>
+                <button class="small" (click)="openEdit(c)" title="Editar"><app-icon name="edit" [size]="14" /></button>
+                <button class="small danger" (click)="deleting.set(c)" title="Eliminar"><app-icon name="trash" [size]="14" /></button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="6" class="empty">
+            <app-icon name="phone" [size]="28" />
+            <p>{{ callers().length ? 'Ningún llamante coincide.' : 'Todavía no hay llamantes.' }}</p>
+            <p class="muted">Crea uno para que pueda marcar llamadas y hablar por el micrófono.</p>
+          </td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+@if (drawer(); as d) {
+  <div class="backdrop" (click)="close()"></div>
+  <aside class="drawer" role="dialog" [attr.aria-label]="d.mode === 'create' ? 'Nuevo llamante' : 'Editar llamante'">
+    <div class="d-head">
+      <h2>{{ d.mode === 'create' ? 'Nuevo llamante' : 'Editar llamante' }}</h2>
+      <button class="small ghost" (click)="close()" aria-label="Cerrar"><app-icon name="x" /></button>
+    </div>
+    <div class="form">
+      <label class="field">Nombre
+        <input type="text" [value]="name()" (input)="field(name.set.bind(name), $event)" maxlength="80" />
+      </label>
+      <label class="field">Usuario
+        <input type="text" [value]="username()" (input)="field(username.set.bind(username), $event)" maxlength="40" autocomplete="off" />
+        <small class="help">Minúsculas, números, punto, guion o guion bajo (3 a 40).</small>
+      </label>
+      <label class="field">{{ d.mode === 'create' ? 'Contraseña' : 'Nueva contraseña (opcional)' }}
+        <input type="text" [value]="password()" (input)="field(password.set.bind(password), $event)" maxlength="100" autocomplete="off" />
+        <small class="help">Al menos 6 caracteres.{{ d.mode === 'edit' ? ' Si la cambias, se cierra su sesión actual.' : '' }}</small>
+      </label>
+      <label class="field">Teléfono de origen (opcional)
+        <input type="text" [value]="phone()" (input)="field(phone.set.bind(phone), $event)" placeholder="+13055550100" />
+        <small class="help">Es el número que verá el agente. Si lo dejas vacío, se genera uno.</small>
+      </label>
+    </div>
+    @if (error()) { <p class="notice bad">{{ error() }}</p> }
+    <div class="d-foot">
+      <button (click)="close()">Cancelar</button>
+      <button class="primary" (click)="save()" [disabled]="!canSave">{{ saving() ? 'Guardando…' : 'Guardar' }}</button>
+    </div>
+  </aside>
+}
+
+@if (deleting(); as c) {
+  <div class="backdrop" (click)="deleting.set(null)"></div>
+  <div class="modal" role="alertdialog" aria-label="Eliminar llamante">
+    <h2>¿Eliminar a «{{ c.name }}»?</h2>
+    <p>Dejará de poder entrar y, si tiene una llamada en curso, se cuelga. Sus llamadas anteriores se conservan en el historial.</p>
+    <div class="d-foot">
+      <button (click)="deleting.set(null)">Cancelar</button>
+      <button class="danger-solid" (click)="confirmDelete()">Eliminar</button>
+    </div>
+  </div>
+}
