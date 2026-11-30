@@ -355,6 +355,50 @@ El panel tiene indicadores propios: *en cola* ahora mismo, *espera en cola (prom
 
 ---
 
+## Devolución de llamada
+
+Una llamada que termina sin atenderse no se pierde: deja una **tarea de devolución** que un agente elegible toma, resuelve o
+suelta ([ADR 0006](adr/0006-devolucion-de-llamada.md)). Es el eslabón entre este motor y la estrategia del Reto 1: el número de
+devolución que allí se propone es un número publicado más, y la llamada del prospecto entra por el mismo `inbound`.
+
+| Nace cuando… | `reason` |
+|---|---|
+| vence la cola sin que se libere ningún agente (o la cola está desactivada) | `NO_AGENTS` |
+| vence el timbrado sin que nadie acepte, o todos rechazan o se desconectan | `NO_ANSWER` |
+| el prospecto cuelga mientras suena o espera | `ABANDONED` |
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING: la llamada termina sin atenderse (misma transacción)
+    PENDING --> CLAIMED: un agente elegible la toma (gana uno solo)
+    CLAIMED --> PENDING: el agente la suelta
+    CLAIMED --> DONE: el agente registra un resultado
+    PENDING --> RETURNED: el prospecto vuelve a llamar
+    CLAIMED --> RETURNED: el prospecto vuelve a llamar
+    PENDING --> CANCELLED: el prospecto pidió que no lo contacten (otra devolución suya)
+    CLAIMED --> CANCELLED: ídem
+    PENDING --> EXPIRED: nadie la toma en CALLBACK_TTL_MS (4 h)
+    DONE --> [*]
+    RETURNED --> [*]
+    CANCELLED --> [*]
+    EXPIRED --> [*]
+```
+
+- **Tomarla** es un `UPDATE … WHERE status = 'PENDING'` condicionado a que el agente atienda esa campaña y producto; el que pierde
+  recibe `ALREADY_TAKEN` (409) y el que no es elegible, 403. Mismo principio que `accept()`, con la misma garantía.
+- **Si el prospecto vuelve a llamar**, sus devoluciones abiertas de esa campaña pasan a `RETURNED` y la llamada nueva registra el
+  evento `CALLBACK_RETURNED` (con el agente que la tenía tomada, si había uno). Nadie le devuelve una llamada que él ya hizo.
+- **Resultado** de una lista única: `CONTACTED_INTERESTED`, `CONTACTED_NOT_INTERESTED`, `NO_ANSWER`, `WRONG_NUMBER`, `DO_NOT_CONTACT`.
+  `DO_NOT_CONTACT` cancela las demás devoluciones abiertas de ese número, de cualquier campaña: una baja detiene todo.
+- **Quién ve qué**: el administrador ve todas (panel de monitoreo); un agente, las que puede tomar y las suyas, y se le avisan en vivo
+  (`callback:updated`). Rutas: `GET /api/callbacks`, `POST /api/callbacks/:id/claim|release|complete`.
+- **Métricas**: por tomar, tomadas, resueltas, volvieron a llamar y cuántas lograron hablar con el prospecto; también en `/api/metrics`.
+- **Qué no hace**: no llama sola, no envía SMS de aviso (necesita consentimiento verificado y un proveedor real) ni da prioridad de
+  timbrado al agente que tomó la tarea cuando el prospecto vuelve; son propuestas del Reto 1. Con `CALLBACK_TTL_MS=0` está apagada.
+  Probado en [`callbacks.spec.ts`](../backend/test/callbacks.spec.ts).
+
+---
+
 ## Latencia (escenario 4)
 
 El enunciado señala que los agentes reciben las notificaciones en tiempos distintos. Para poder medirlo, cada llamada
@@ -746,7 +790,7 @@ Donde el enunciado no lo decía:
 
 1. **Timbrado de 20 s** antes de dar la llamada por no contestada. Configurable.
 2. **Sin *wrap-up***: el agente vuelve a estar disponible en cuanto termina la llamada.
-3. **Sin agentes → espera en cola hasta 30 s** (`QUEUE_TIMEOUT_MS`) y se ofrece al primer agente elegible que se libere; si nadie se libera, termina como `NO_AGENTS`.
+3. **Sin agentes → espera en cola hasta 30 s** (`QUEUE_TIMEOUT_MS`) y se ofrece al primer agente elegible que se libere; si nadie se libera, termina como `NO_AGENTS` y deja una [devolución de llamada](#devolución-de-llamada).
 4. **Un agente no recibe llamadas nuevas mientras tiene una asignada.** Si estaba sonando para varias a la vez y gana una,
    el resto de sus intentos fallan al aceptar (`AGENT_NOT_AVAILABLE`) pero siguen sonando para los demás.
 5. **Una llamada puede aceptarse hasta que el barrido la cierre**: si ya pasó el tiempo pero el barrido todavía no corrió
@@ -786,7 +830,7 @@ Donde el enunciado no lo decía:
 ## Mejoras para llevarlo a producción
 
 **Producto**
-1. Devolución de llamada (o buzón) cuando la espera en cola vence, y prioridades dentro de la cola.
+1. Dar prioridad de timbrado al agente que tomó la devolución cuando el prospecto vuelve a llamar, SMS de aviso con consentimiento verificado, buzón de voz, y prioridades dentro de la cola.
 2. Distribución con reglas (prioridad, orden por antigüedad, ponderación) además del timbrado simultáneo.
 3. Administración de campañas y de reglas de enrutamiento.
 4. Tiempo de descanso configurable tras la llamada.

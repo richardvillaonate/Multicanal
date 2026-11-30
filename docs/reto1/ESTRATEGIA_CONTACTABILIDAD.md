@@ -279,6 +279,20 @@ Esta propuesta se puede incluir o vender dentro de la plataforma así:
 
 Mi argumento comercial es simple: en las preguntas frecuentes de la App, el agente ya pregunta cómo mejorar su contactabilidad y por qué su llamada sale como spam. Ecomfy puede responder a eso con un producto, no solo con una guía.
 
+### El puente con el Reto 2: el motor de distribución ya es el componente de devolución
+
+El número de devolución de la capa 2 no necesita un sistema nuevo. El prospecto que no contestó y devuelve la llamada es una **llamada entrante más**, y el simulador del Reto 2 (carpeta `backend/`) ya sabe repartirla: suena a todos los agentes elegibles a la vez, gana el primero que acepta, y la asignación única la garantiza la base de datos.
+
+Para que no se pierda quien llama y nadie lo atiende, el motor ya incluye lo siguiente (implementado y probado, ver [ADR 0006](../adr/0006-devolucion-de-llamada.md)):
+
+- **Devolución de llamada.** Una llamada que termina sin atenderse (sin agentes, sin respuesta o si el prospecto cuelga esperando) deja una tarea que un agente de esa campaña toma, resuelve o suelta. Si dos agentes la toman a la vez, gana uno solo.
+- **Cierre automático.** Si el prospecto vuelve a llamar antes de que alguien lo llame, la tarea se cierra sola y su llamada entra al reparto: nadie le devuelve una llamada que él ya hizo.
+- **Lista única de resultados** (contactado interesado, contactado no interesado, no contestó, número equivocado, no contactar), la que la etapa 7 necesita para aprender.
+- **Aviso de «no contactar».** Si el resultado es «no contactar», se cancelan las demás devoluciones abiertas de ese número, en cualquier campaña (etapa 6, en el alcance de este motor).
+- **Medición.** Cuántas devoluciones nacen, cuántas se toman, cuántas se resuelven y cuántas logran hablar con el prospecto (panel y `/api/metrics`).
+
+Lo que **sigue siendo propuesta** y no está construido: el SMS de aviso (necesita el consentimiento verificado de la etapa 1 y un proveedor con registro A2P 10DLC), que suene primero el agente dueño del lead y solo después los demás, y conectar con un proveedor real. El motor ya está preparado para recibir un número de devolución: se publica como cualquier otro número y su llamada entra por el mismo camino que las demás.
+
 ---
 
 ## 6. Arquitectura y componentes

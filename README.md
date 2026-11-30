@@ -241,14 +241,15 @@ Primero ejecuta **`bash scripts/verificar.sh`**: casi siempre te dice qué falta
 - Timbre en la consola del agente, y datos que se conservan.
 - Los 6 escenarios obligatorios de la prueba (dos agentes a la vez, desconexiones, avisos repetidos, sin agentes…).
 - Leia con voz, base de conocimiento propia, micrófono y paso a un agente humano.
-- 346 pruebas automáticas y un comando de revisión (`bash scripts/verificar.sh`).
+- 384 pruebas automáticas y un comando de revisión (`bash scripts/verificar.sh`).
 - **Pruebas que se auditan a sí mismas**: `make mutacion` rompe a propósito la asignación única y comprueba que las pruebas fallan, y `make test-repetir` repite la suite completa con bases nuevas ([detalle](docs/PRUEBAS.md)).
 - **Simulador en el panel** (carrera, ráfaga de 50/500, latencia por agente, corte de conexión) y **métricas** de operación: p95/p99, aceptación por agente, duplicados, llamadas facturables y `/api/metrics` para Prometheus.
+- **Devolución de llamada**: una llamada que se pierde (sin agentes, sin respuesta o si el prospecto cuelga esperando) deja una tarea que un agente de esa campaña toma, resuelve o suelta; si el prospecto vuelve a llamar, se cierra sola. Es el puente con el número de devolución del Reto 1 ([ADR 0006](docs/adr/0006-devolucion-de-llamada.md)).
 - Detección de agentes caídos en silencio (unos 10 s), arranque seguro en producción (`APP_ENV=production`), CORS por lista y límite de peticiones.
 
 **Todavía no incluye** (propuesto, no implementado)
 
-- **Devolución de llamada**: cuando vence la cola, la llamada termina como «sin agentes» y el prospecto se pierde. Una cola con devolución (`CALLBACK_PENDING`) sería la pieza que une este sistema con la estrategia del Reto 1 ([ADR 0004](docs/adr/0004-cola-de-espera-sin-agentes.md)).
+- **Prioridad de timbrado al agente dueño de una devolución** cuando el prospecto vuelve a llamar, y SMS de aviso (necesita consentimiento verificado y un proveedor real): son propuestas del Reto 1 ([ADR 0006](docs/adr/0006-devolucion-de-llamada.md)).
 - **Reglas de negocio de Ecomfy en la elegibilidad**: licencia del agente por estado del prospecto, saldo y tope diario. Hoy un agente es elegible solo por estar disponible y atender la campaña y el producto.
 - **Tiempo de descanso** (*wrap-up*) tras cada llamada: el agente queda disponible al instante.
 - **Probado con Twilio o Telnyx reales**: hoy solo contra simulaciones de sus servicios.

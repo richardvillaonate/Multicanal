@@ -34,13 +34,17 @@ En la tarjeta de un agente cambia **Latencia** a 800 ms y simula una llamada. El
 
 Deja a todos *Ocupados* y **Simular llamada**: queda **En cola**. Pon a un agente *Disponible* y le suena de inmediato. Si nadie se libera en 30 s termina como *Sin agentes*.
 
+## 5 bis. Devolución de llamada (1 min)
+
+Con todos los agentes *Ocupados*, **Simular llamada** y espera 30 s (o cuelga la llamada desde la tabla): el prospecto no se pierde, queda en **Devoluciones de llamada** como «Por devolver». En la consola de un agente aparece en **Devoluciones**: pulsa **Tomar** y después elige un **Resultado**. Si vuelves a simular una llamada con el mismo número antes de que la tomen, la devolución se cierra sola como «Volvió a llamar» ([ADR 0006](adr/0006-devolucion-de-llamada.md)).
+
 ## 6. Alta concurrencia (1 min)
 
 **Ráfaga de 500**: el panel muestra cuántas llamadas por segundo entraron, la latencia p50/p95/p99 de cada petición y en qué estado quedaron. La versión con 100 agentes y 1.500 aceptaciones simultáneas es `make load` ([resultados](ARQUITECTURA.md#alta-concurrencia-escenario-2)).
 
 ## 7. Las pruebas (2 min)
 
-`make test`: 19 archivos y 346 pruebas, todas verdes. Menciona que las pruebas de concurrencia se repiten por rondas y comprueban el estado final en la base de datos.
+`make test`: 21 archivos y 384 pruebas, todas verdes. Menciona que las pruebas de concurrencia se repiten por rondas y comprueban el estado final en la base de datos.
 
 ---
 

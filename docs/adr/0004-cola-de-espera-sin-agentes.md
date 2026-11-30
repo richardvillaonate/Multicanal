@@ -10,7 +10,7 @@ La llamada pasa a `QUEUED` y espera hasta `QUEUE_TIMEOUT_MS` (30 s). Se ofrece a
 
 ## Alternativas descartadas
 - Rechazar de inmediato: se pierde el prospecto.
-- Devolución de llamada (`CALLBACK_PENDING`) al vencer la cola: es la evolución natural y conecta con el Reto 1, pero requiere un proveedor real y consentimiento; queda como mejora.
+- Descartar la llamada al vencer la cola: se pierde el prospecto. Por eso, al vencer, queda una **tarea de devolución** ([ADR 0006](0006-devolucion-de-llamada.md)).
 
 ## Consecuencias
 La cola es de un solo nivel, sin prioridades y con el mismo máximo para todas las campañas.

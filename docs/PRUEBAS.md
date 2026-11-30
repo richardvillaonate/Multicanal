@@ -9,7 +9,7 @@ docker compose -f docker-compose.test.yml up --build --abort-on-container-exit -
 # atajo con make:  make test
 ```
 
-El comando termina con código 0 si todo pasa. Son 346 pruebas en 19 archivos de [backend/test](../backend/test):
+El comando termina con código 0 si todo pasa. Son 384 pruebas en 21 archivos de [backend/test](../backend/test):
 
 | Archivo | Qué demuestra |
 |---|---|
@@ -28,6 +28,7 @@ El comando termina con código 0 si todo pasa. Son 346 pruebas en 19 archivos de
 | `callers.spec.ts` | **Llamantes y micrófono**: alta, edición, desactivación y baja de llamantes; login propio y permisos (un llamante no toca nada del administrador ni de otros); marcar una llamada (a un agente o directo a Leia); conversar con Leia por texto y por micrófono (audio → texto → respuesta) y sus errores; **pasar de Leia a los agentes** cuando la persona lo pide (vuelve a sonar, cola si están ocupados, no se suelta la llamada si no hay agentes); y la señalización del audio en vivo entre llamante y agente, que solo se reenvía entre las dos partes de una llamada asignada. |
 | `ai.spec.ts`, `ai-adapters.spec.ts`, `ai-units.spec.ts` | **Agente IA (Leia)** sin modelos reales: apagada por defecto y sin llamadas salientes, ajustes, base de conocimiento, llamadas con Leia (incluida la carrera «aceptar contra enviar a Leia»), respaldo por error, tiempo o saturación, protección contra cifras inventadas y forma exacta de las peticiones a Ollama y Kokoro (servidores HTTP falsos). Con los servicios reales se probó a mano: ver [docs/AGENTE_IA.md](AGENTE_IA.md#qué-se-verificó-y-cómo). |
 | `simulator.spec.ts` | **Simulador del panel**: la carrera desde el servidor (2, 3 y 10 agentes: gana uno solo), ráfagas de llamadas, latencia simulada por agente (el timbre llega más tarde, no se entrega si otro ya ganó, la confirmación lo refleja), validaciones, permisos y apagado. |
+| `callbacks.spec.ts` | **Devolución de llamada**: una tarea por cada llamada perdida (sin agentes, cola desactivada, sin respuesta, todos rechazan, el prospecto cuelga) y ninguna si se atendió; tomarla (2 y 5 agentes a la vez, 15 rondas: gana uno solo y el resto recibe `ALREADY_TAKEN`), elegibilidad, soltarla y resolverla con un resultado, «no contactar» que cancela las demás del número, cierre automático cuando el prospecto vuelve a llamar (y no cuando es otra campaña, otro número o un evento duplicado), vencimiento, quién ve qué, avisos en vivo y estadísticas. |
 | `metrics.spec.ts` | **Métricas adicionales**: p99 de asignación, webhooks duplicados, llamadas facturables (al menos 20 s con el agente) y duración promedio, y el endpoint `/api/metrics` en formato Prometheus (sesión de administrador o llave `METRICS_TOKEN`; 401 sin credenciales). |
 | `security.spec.ts` | **Seguridad**: negarse a arrancar en producción con valores de ejemplo, CORS por lista de orígenes y límite de peticiones por minuto (la salud y los webhooks quedan fuera). |
 | `webhooks.spec.ts` | Evento duplicado (también 20 simultáneos y con Redis vacío). |
