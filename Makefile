@@ -1,4 +1,4 @@
-.PHONY: up stop reset test load logs provider-check backup restore verificar verificar-profundo ia-up ia-down carrera
+.PHONY: up stop reset test load logs provider-check backup restore verificar verificar-profundo ia-up ia-down carrera mutacion test-repetir
 
 # Levanta todo (base de datos, Redis, backend y frontend). Los datos se conservan entre ejecuciones.
 up:
@@ -66,3 +66,11 @@ ia-down:
 # Crea agentes de prueba y los deja desactivados.  Para cambiar los números:  RACERS=5 ROUNDS=10 make carrera
 carrera:
 	cd backend && API_URL=http://localhost:$${BACKEND_PORT:-3000}/api node scripts/race.mjs
+
+# Prueba de mutación: rompe a propósito la asignación única y comprueba que las pruebas de concurrencia fallan
+mutacion:
+	bash scripts/prueba-de-mutacion.sh
+
+# Repite la suite completa N veces (por defecto 10), cada una con una base de datos nueva:  make test-repetir N=20
+test-repetir:
+	bash scripts/repetir-pruebas.sh $(or $(N),10)
